@@ -81,3 +81,26 @@ Une trentaine de logs (`dev-err.log`, `server.log`, `wa-log.txt`…), des dizain
 5. Corriger les 4 `set-state-in-effect` (déplacer le flag loading dans le `.then`/`finally`).
 6. Remplacer la clé WHATSAPP_API_KEY de `.env.example` par un placeholder.
 7. Déplacer logs/captures/rapports vers `docs/archive/` + `.gitignore` dédié ; prévoir le découpage de `page.tsx` (commencer par la landing).
+
+---
+
+## Addendum — corrections appliquées le 26/11/2026 (commit `085e60b2`)
+
+| # | Erreur | État |
+|---|--------|------|
+| 1 | `postcss.config.mjs` supprimé → 500 partout | ✅ Restauré (déjà identique à HEAD après restauration) |
+| 2 | `.env` chemin Linux incohérent | ✅ Pointe désormais vers la même base Neon que `.env.local` (fichier gitigné) |
+| 2b | `.env` **suivi par git** (découvert en corrigeant) | ✅ `git rm --cached .env` — plus aucun secret local ne peut être committé |
+| 2c | 3 lockfiles concurrents | ⏸ Non traité (choix d'outil à trancher : garder pnpm, supprimer `bun.lock` + `package-lock.json`) |
+| 3 | Écoles de test AUDIT-* publiques | ✅ Désactivées via l'API super admin (`isActive=false`, réversible) — annuaire public : 9 écoles |
+| 5 | 4 erreurs ESLint `set-state-in-effect` | ✅ Corrigées (lazy init dans `page.tsx`, fetch en async dans AttendanceView/useCurrency) |
+| 5b | 3 directives eslint-disable inutiles | ✅ Supprimées |
+| 6 | Clé réelle dans `.env.example` | ✅ Remplacée par un placeholder + consigne de génération |
+| 8 | Erreurs tsc fantômes (`.next/types`) | ✅ Disparues après régénération par `next build` (cause : `routes.d.ts` généré par vinext écrasé par next) |
+| — | Script `start` non portable (bun + env Unix) | ✅ `node .next/standalone/server.js` (server.js pose NODE_ENV lui-même) |
+| 4 | Monolithe `page.tsx` 10 491 lignes | ⏸ Non traité (refactor à planifier) |
+| 7 | Racine du dépôt encombrée (~545 Mo) | ⏸ Non traité (ménage à faire) |
+
+**Vérifications après corrections** : `tsc --noEmit` exit 0 (0 erreur, y compris `.next/types`), ESLint 0/0 sur les 5 fichiers modifiés, `next build` **exit 0** (174 routes), landing HTTP 200 sans école AUDIT, dashboard et session OK dans le navigateur.
+
+⚠️ Resté remarqué pendant la build (non bloquant, exit 0) : ~33 fichiers API déclenchent l'avertissement Turbopack « Ecmascript file had an error » sur `import crypto from 'crypto'` — non fatale, mais migrer vers `node:crypto` éliminerait le bruit. Un ancien commit (`5ace0b43`) a mis une clé WhatsApp dans l'historique git de `.env` : faire la rotation du secret en production.
