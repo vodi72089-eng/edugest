@@ -107,7 +107,6 @@ export default function StudentCardModal({ student, onClose }: StudentCardModalP
       })
       .catch(() => { if (!cancelled) setReady(true) })
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [student.id])
 
   const school = extra.school || student.school
@@ -165,7 +164,6 @@ export default function StudentCardModal({ student, onClose }: StudentCardModalP
     }
     setup()
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [student.id, school?.id, ready])
 
   useEffect(() => {

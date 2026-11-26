@@ -105,7 +105,6 @@ export default function FindChildPage() {
   // Recherche automatique dès que la classe est choisie (liste complète des élèves)
   useEffect(() => {
     if (classId && token) searchStudents();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId]);
 
   function resetSearch() {

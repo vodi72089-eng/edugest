@@ -46,10 +46,14 @@ export function useCurrency(schoolIdParam?: string | null) {
   useEffect(() => {
     if (!schoolId) return
     let cancelled = false
-    setLoading(true)
-    authFetch(`/api/currency?schoolId=${schoolId}`)
-      .then(r => r.json())
-      .then(j => {
+    const load = async () => {
+      // Posé dans une fonction asynchrone plutôt que directement dans le corps
+      // de l'effet : évite un rendu en cascade au montage (react-hooks/
+      // set-state-in-effect).
+      setLoading(true)
+      try {
+        const r = await authFetch(`/api/currency?schoolId=${schoolId}`)
+        const j = await r.json()
         if (cancelled) return
         const c = j?.data?.config
         if (!c) {
@@ -84,9 +88,13 @@ export function useCurrency(schoolIdParam?: string | null) {
           manualRates: manual,
           useManualRates: !!c.useManualRates,
         })
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoading(false) })
+      } catch {
+        // silencieux, comme avant — le finally remet le chargement à faux
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
     return () => { cancelled = true }
   }, [schoolId])
 

@@ -4841,15 +4841,20 @@ function DashboardLayout() {
   const [sidebarVisible, setSidebarVisible] = useState(true)
   // Détection explicite du téléphone : la largeur seule ne doit jamais remplacer
   // le menu d'un ordinateur par la navigation mobile.
-  const [isMobileDevice, setIsMobileDevice] = useState(false)
-  useEffect(() => {
-    // iPhone/iPad/iPod, Android (téléphone ou tablette) et iPadOS en mode bureau.
-    // Un navigateur d'ordinateur étroit reste toujours dans l'interface desktop.
+  // Détection explicite du téléphone : la largeur seule ne doit jamais remplacer
+  // le menu d'un ordinateur par la navigation mobile.
+  // Lazy init plutôt qu'effet + setState synchrone (react-hooks/
+  // set-state-in-effect) : ce composant n'est rendu qu'après login côté client,
+  // donc `navigator` existe et il n'y a aucun risque d'écart d'hydratation.
+  // iPhone/iPad/iPod, Android (téléphone ou tablette) et iPadOS en mode bureau.
+  // Un navigateur d'ordinateur étroit reste toujours dans l'interface desktop.
+  const [isMobileDevice] = useState(() => {
+    if (typeof navigator === 'undefined') return false
     const ua = navigator.userAgent || ''
     const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
     const isAndroid = /Android/i.test(ua)
-    setIsMobileDevice(isIOS || isAndroid)
-  }, [])
+    return isIOS || isAndroid
+  })
   // Popup d'import : affichée une fois, juste après la connexion d'un admin
   // d'école (les identifiants ont été validés par l'API d'authenthentication).
   // Lazy init : consomme le flag posé à la connexion (client uniquement —

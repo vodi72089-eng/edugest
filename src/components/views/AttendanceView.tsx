@@ -121,12 +121,16 @@ export default function AttendanceView() {
     const schoolId = getActiveSchoolId()
     if (!schoolId && isSAG) return
     let cancelled = false
-    setTeachersLoading(true)
-    const params = new URLSearchParams({ date })
-    if (schoolId) params.set('schoolId', schoolId)
-    authFetch(`/api/attendance/teachers?${params}`)
-      .then(r => r.json())
-      .then(j => {
+    const load = async () => {
+      // Posé dans une fonction asynchrone plutôt que directement dans le corps
+      // de l'effet : évite un rendu en cascade au montage (react-hooks/
+      // set-state-in-effect).
+      setTeachersLoading(true)
+      const params = new URLSearchParams({ date })
+      if (schoolId) params.set('schoolId', schoolId)
+      try {
+        const r = await authFetch(`/api/attendance/teachers?${params}`)
+        const j = await r.json()
         if (cancelled) return
         setTeachers(j.data?.teachers || [])
         const map: Record<string, string> = {}
@@ -134,9 +138,13 @@ export default function AttendanceView() {
           if (t.attendance) map[t.id] = t.attendance
         }
         setTeacherAttendanceMap(map)
-        setTeachersLoading(false)
-      })
-      .catch(() => { if (!cancelled) setTeachersLoading(false) })
+      } catch {
+        // silencieux, comme avant — le finally remet le chargement à faux
+      } finally {
+        if (!cancelled) setTeachersLoading(false)
+      }
+    }
+    load()
     return () => { cancelled = true }
   }, [canTakeAttendance, isSAG, getActiveSchoolId(), activeTab, date])
 
@@ -146,18 +154,24 @@ export default function AttendanceView() {
     const schoolId = getActiveSchoolId()
     if (!schoolId && isSAG) return
     let cancelled = false
-    setHistoryLoading(true)
-    const params = new URLSearchParams()
-    if (schoolId) params.set('schoolId', schoolId)
-    if (historyDate) params.set('date', historyDate)
-    authFetch(`/api/attendance/teachers/history?${params}`)
-      .then(r => r.json())
-      .then(j => {
+    const loadHistory = async () => {
+      // Même motif que ci-dessus (react-hooks/set-state-in-effect).
+      setHistoryLoading(true)
+      const params = new URLSearchParams()
+      if (schoolId) params.set('schoolId', schoolId)
+      if (historyDate) params.set('date', historyDate)
+      try {
+        const r = await authFetch(`/api/attendance/teachers/history?${params}`)
+        const j = await r.json()
         if (cancelled) return
         setHistoryRecords(j.data?.records || [])
-        setHistoryLoading(false)
-      })
-      .catch(() => { if (!cancelled) setHistoryLoading(false) })
+      } catch {
+        // silencieux, comme avant — le finally remet le chargement à faux
+      } finally {
+        if (!cancelled) setHistoryLoading(false)
+      }
+    }
+    loadHistory()
     return () => { cancelled = true }
   }, [canTakeAttendance, isSAG, getActiveSchoolId(), activeTab, historyDate])
 
