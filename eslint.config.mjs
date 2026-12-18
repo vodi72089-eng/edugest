@@ -8,7 +8,26 @@ const __dirname = dirname(__filename);
 
 const eslintConfig = [
   {
-    ignores: ["desktop/**", "mini-services/**", "db/**", "src/generated/**"],
+    ignores: [
+      "desktop/**",
+      "mini-services/**",
+      "db/**",
+      "src/generated/**",
+      // Dossiers vendus / artefacts non suivis : code tiers minifié ou généré.
+      "gbwhatsapp-desktop/**",
+      "vidar-ai/**",
+      "videos/**",
+      "tmp-ad/**",
+      "tmp-flaticon/**",
+      "tmp-ref-frames/**",
+      "mobile-expo/**",
+      "agent-ctx/**",
+      "qa-shots/**",
+      "ux-shots/**",
+      "download/**",
+      "upload/**",
+      "whatsapp-auth/**",
+    ],
   },
   ...nextCoreWebVitals, ...nextTypescript, {
   rules: {

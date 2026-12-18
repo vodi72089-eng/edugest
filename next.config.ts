@@ -71,6 +71,28 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Turbopack est le bundler par défaut de `next build` en Next 16. Sans cette
+  // clé, la présence de la config `webpack` ci-dessous fait échouer le build
+  // (« This build is using Turbopack, with a `webpack` config and no
+  // `turbopack` config »). Les deux configs coexistent : Turbopack ignore la
+  // clé webpack, et vice-versa.
+  turbopack: {},
+  // ── Résolution du builtin « crypto » (webpack) ────────────────────────────
+  // web-push fait `require('crypto')` (bare, sans préfixe node:) dans
+  // encryption-helper.js. Turbopack (next build) le résout normalement, mais
+  // le bundler webpack de `next dev --webpack` échouait à le résoudre dans le
+  // bundle d'instrumentation → « Module not found: Can't resolve 'crypto' »
+  // → 500 sur TOUTES les pages (constaté le 27/11/2026). On remappe le nom
+  // bare vers le builtin officiel 'node:crypto' (supporté par les runtimes
+  // Node ET le sous-ensemble Edge de Next). Sans effet sur Turbopack, qui
+  // ignore cette clé webpack.
+  webpack(config) {
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      crypto: "node:crypto",
+    };
+    return config;
+  },
 };
 
 export default nextConfig;
