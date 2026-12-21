@@ -135,3 +135,6 @@ mini-services/whatsapp-server/dist/
 mini-services/whatsapp-server/pterodactyl/*/index.mjs
 mini-services/whatsapp-server/pterodactyl/*.zip
 mini-services/whatsapp-server/pterodactyl/**/.api-key.txt
+
+# Projets video de travail (rendu final dans public/book/film/)
+videos/
