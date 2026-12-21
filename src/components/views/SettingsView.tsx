@@ -18,6 +18,7 @@ import {
 import { detectDevice, formatDeviceTitle, formatDeviceSummary, isLoopbackIp } from '@/lib/detect-device'
 import CurrentDeviceInfo from '@/components/CurrentDeviceInfo'
 import AppSelect from '@/components/ui/AppSelect'
+import { EDUCATIONAL_SYSTEMS_LIST } from '@/lib/educational-systems'
 import { getTierLimits } from '@/lib/subscription'
 import type { SchoolPhotoData } from '@/lib/types'
 
@@ -377,6 +378,11 @@ function SettingsViewInner() {
   const [establishmentYear, setEstablishmentYear] = useState('')
   const [schoolType, setSchoolType] = useState('MIXTE')
   const [schoolCategory, setSchoolCategory] = useState('PRIVEE')
+  // Système éducatif + niveau : modifiables par l'admin d'école
+  // (SCHOOL_ADMIN_EDITABLE dans PUT /api/schools/[id]). Un changement
+  // réaligne les classes de l'année active côté serveur.
+  const [educationalSystem, setEducationalSystem] = useState('RDC')
+  const [schoolLevel, setSchoolLevel] = useState('')
   const [maxStudents, setMaxStudents] = useState('')
   const [logoUrl, setLogoUrl] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
@@ -454,6 +460,8 @@ function SettingsViewInner() {
             setEstablishmentYear(s.establishmentYear ? String(s.establishmentYear) : '')
             setSchoolType(s.schoolType || 'MIXTE')
             setSchoolCategory(s.schoolCategory || 'PRIVEE')
+            setEducationalSystem(s.educationalSystem || 'RDC')
+            setSchoolLevel(s.schoolLevel || '')
             setMaxStudents(String(s.maxStudents || 100))
             setLogoUrl(s.logo || '')
             setCoverUrl(s.coverImage || '')
@@ -514,6 +522,7 @@ function SettingsViewInner() {
           establishmentYear: establishmentYear ? parseInt(establishmentYear) : null,
           schoolType, schoolCategory,
           maxStudents: parseInt(maxStudents) || 100,
+          educationalSystem, schoolLevel: schoolLevel || null,
         }
         const currentData = school ? {
           name: school.name, shortName: school.shortName, email: school.email, phone: school.phone,
@@ -521,6 +530,7 @@ function SettingsViewInner() {
           description: school.description, history: school.history, mission: school.mission,
           establishmentYear: school.establishmentYear, schoolType: school.schoolType,
           schoolCategory: school.schoolCategory, maxStudents: school.maxStudents,
+          educationalSystem: school.educationalSystem, schoolLevel: school.schoolLevel,
         } : null
         const res = await authFetch('/api/settings-approval', {
           method: 'POST',
@@ -543,6 +553,7 @@ function SettingsViewInner() {
             establishmentYear: establishmentYear ? parseInt(establishmentYear) : null,
             schoolType, schoolCategory,
             maxStudents: parseInt(maxStudents) || 100,
+            educationalSystem, schoolLevel: schoolLevel || null,
           }),
         })
         if (res.ok) {
@@ -714,6 +725,8 @@ function SettingsViewInner() {
         setMission(changeData.mission || '')
         setEstablishmentYear(changeData.establishmentYear ? String(changeData.establishmentYear) : '')
         setSchoolType(changeData.schoolType || 'MIXTE')
+        if (changeData.educationalSystem) setEducationalSystem(changeData.educationalSystem)
+        if (changeData.schoolLevel !== undefined) setSchoolLevel(changeData.schoolLevel || '')
         setSchoolCategory(changeData.schoolCategory || 'PRIVEE')
         setMaxStudents(String(changeData.maxStudents || 100))
       }
@@ -955,6 +968,15 @@ function SettingsViewInner() {
               <div>
                 <label className="text-xs font-medium mb-1 block" style={{ color: TEXT_MUTED_LUXE }}>Type d&apos;école</label>
                 <AppSelect value={schoolType} onChange={setSchoolType} options={[{ value: 'MIXTE', label: 'Mixte' }, { value: 'GARCONS', label: 'Garçons' }, { value: 'FILLES', label: 'Filles' }]} />
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block" style={{ color: TEXT_MUTED_LUXE }}>Système éducatif</label>
+                <AppSelect value={educationalSystem} onChange={setEducationalSystem} options={EDUCATIONAL_SYSTEMS_LIST.map(s => ({ value: s.id, label: `${s.name} (${s.country})` }))} />
+              </div>
+              <div>
+                <label className="text-xs font-medium mb-1 block" style={{ color: TEXT_MUTED_LUXE }}>Niveau de l&apos;école</label>
+                <AppSelect value={schoolLevel} onChange={setSchoolLevel} options={[{ value: '', label: 'Tous les niveaux' }, { value: 'MATERNELLE', label: 'Maternelle' }, { value: 'PRIMAIRE', label: 'Primaire' }, { value: 'SECONDAIRE', label: 'Secondaire' }, { value: 'POLYVALENTE', label: 'Polyvalente' }]} />
+                <p className="text-[11px] mt-1" style={{ color: TEXT_MUTED_LUXE }}>Modifier le système ou le niveau réaligne les classes. Celles qui contiennent des élèves, notes, matières ou devoirs ne sont jamais supprimées.</p>
               </div>
               <div>
                 <label className="text-xs font-medium mb-1 block" style={{ color: TEXT_MUTED_LUXE }}>Catégorie</label>

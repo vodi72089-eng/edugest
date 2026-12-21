@@ -55,6 +55,8 @@ import EventsView from '@/components/views/EventsView'
 import ReportsView from '@/components/views/ReportsView'
 import DisciplineView from '@/components/views/DisciplineView'
 import PersonnelView from '@/components/views/PersonnelView'
+import PermissionsView from '@/components/views/PermissionsView'
+import TeacherSignupAdminView from '@/components/views/TeacherSignupAdminView'
 import ProfileView from '@/components/views/ProfileView'
 import SettingsView from '@/components/views/SettingsView'
 import OnlinePaymentView from '@/components/views/OnlinePaymentView'
@@ -3002,6 +3004,8 @@ function Sidebar({ desktopVisible = true, isMobileDevice = false }: { desktopVis
       { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
       { icon: <School size={16} />, label: 'Classes', view: 'classes' },
       { icon: <UsersRound size={16} />, label: 'Personnel', view: 'personnel' as ViewType },
+      { icon: <ShieldCheck size={16} />, label: 'Permissions', view: 'permissions' as ViewType },
+      { icon: <UserPlus size={16} />, label: 'Inscrire un prof', view: 'teacher-signup' as ViewType },
       { icon: <CreditCard size={16} />, label: 'Paiements', view: 'payments' },
       { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
       { icon: <CreditCard size={16} />, label: 'Config. Paiements', view: 'payment-config' as ViewType },
@@ -3465,7 +3469,7 @@ const VIEWS_BY_ROLE: Record<string, ViewType[]> = {
   DISCIPLINE_MATERNELLE: ['dashboard', 'discipline', 'attendance', 'communications', 'reports', 'profile'],
   DISCIPLINE_PRIMAIRE: ['dashboard', 'discipline', 'attendance', 'communications', 'reports', 'profile'],
   DISCIPLINE_SECONDAIRE: ['dashboard', 'discipline', 'attendance', 'communications', 'reports', 'profile'],
-  SCHOOL_ADMIN: ['dashboard', 'students', 'classes', 'personnel', 'grades', 'payments', 'finance', 'payment-verification', 'payment-config', 'discipline', 'attendance', 'convocation', 'communications', 'homework', 'class-passing', 'bulletin', 'medical', 'medical-records', 'events', 'reports', 'my-subscription', 'parent-qr', 'parents', 'personalization', 'whatsapp-config', 'settings', 'profile'],
+  SCHOOL_ADMIN: ['dashboard', 'students', 'classes', 'personnel', 'teacher-signup', 'permissions', 'grades', 'payments', 'finance', 'payment-verification', 'payment-config', 'discipline', 'attendance', 'convocation', 'communications', 'homework', 'class-passing', 'bulletin', 'medical', 'medical-records', 'events', 'reports', 'my-subscription', 'parent-qr', 'parents', 'personalization', 'whatsapp-config', 'settings', 'profile'],
   MEDICAL: ['dashboard', 'medical', 'medical-records', 'students', 'communications', 'reports', 'profile'],
   SUPER_ADMIN_GLOBAL: ['dashboard', 'schools', 'personnel', 'students', 'classes', 'grades', 'payments', 'finance', 'payment-verification', 'payment-config', 'pricing', 'platform-control', 'attendance', 'communications', 'homework', 'class-passing', 'bulletin', 'convocation', 'whatsapp-config', 'medical', 'medical-records', 'events', 'reports', 'parent-qr', 'parents', 'personalization', 'settings', 'profile'],
   // Comptes hors école : corporate (multi-écoles) + support client Kelasi 360
@@ -3577,6 +3581,8 @@ const VIEW_ICONS: Partial<Record<ViewType, React.ReactNode>> = {
   'my-subscription': <Crown size={15} />,
   medical: <HeartPulse size={15} />,
   'parent-qr': <QrCode size={15} />,
+  'teacher-signup': <UserPlus size={15} />,
+  'permissions': <ShieldCheck size={15} />,
   parents: <Users size={15} />,
   personalization: <Palette size={15} />,
   attendance: <CalendarCheck size={15} />,
@@ -5472,6 +5478,8 @@ function MainContent() {
     case 'convocation': return <ConvocationView />
     case 'schools': return <SchoolsManagementView />
     case 'personnel': return <PersonnelView />
+    case 'permissions': return <PermissionsView />
+    case 'teacher-signup': return <TeacherSignupAdminView />
     case 'pricing': return <PricingDashboard />
     case 'whatsapp-config': return <WhatsAppConfigView />
     case 'settings': return <SettingsView />

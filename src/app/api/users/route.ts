@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { requirePermission, requireRole, verifySchoolAccess, canCreateRole, canChangeUserRole, canManageUserAccount, safeParseInt, sanitizeError } from '@/lib/auth';
+import { requirePermission, requireRole, verifySchoolAccess, canCreateRole, canChangeUserRole, canManageUserAccount, safeParseInt, sanitizeError, isKnownRole } from '@/lib/auth';
 
 function generateRandomPassword(length: number = 12): string {
   return crypto.randomBytes(length).toString('base64').slice(0, length);
@@ -194,6 +194,14 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { name, email, phone, password, role, schoolId, isActive, subjectName, classNames, isTitulaire, titulaireClassIds } = body;
+
+    // ── Validation du rôle (allowlist) ──────────────────────────────────
+    // Avant : `role` n'était vérifié qu'avec des tests d'égalité ciblés ; une
+    // valeur inconnue passait et était écrite dans User.role. On n'autorise
+    // que les rôles déclarés dans ROLE_LEVELS.
+    if (!isKnownRole(role)) {
+      return NextResponse.json({ error: 'Rôle inconnu' }, { status: 400 });
+    }
 
     // L'admin PLATEFORME n'appartient à aucune école : schoolId est attendu
     // absent/null pour ce rôle — obligatoire pour tous les autres.

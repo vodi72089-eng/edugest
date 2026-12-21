@@ -559,7 +559,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   SCHOOL_ADMIN: [
     'school:read',
     'comments:approve', 'comments:delete', // modération des avis de sa propre école
-    'users:read', 'users:create', 'users:update', 'users:delete',
+    'users:read', 'users:create', 'users:update', 'users:delete', 'users:permissions',
     'students:read', 'students:create', 'students:update', 'students:delete',
     'payments:read', 'payments:create', 'payments:update', 'payments:verify',
     'grades:read', 'grades:create', 'grades:update',
@@ -623,8 +623,21 @@ const FREEMIUM_DENIED = [
 // Permissions ajoutées aux DIRECTION_* en FREEMIUM (bonus)
 const FREEMIUM_ADMIN_ROLES = ['DIRECTION_MATERNELLE', 'DIRECTION_PRIMAIRE', 'DIRECTION_SECONDAIRE']
 
-async function getEffectivePermissions(role: string, schoolId: string | null): Promise<string[]> {
+async function getEffectivePermissions(role: string, schoolId: string | null, userId?: string | null): Promise<string[]> {
   const base = [...(ROLE_PERMISSIONS[role] || [])]
+  // ── Permissions personnalisées du compte (accordées/retirées par l'admin
+  // d'école) : appliquées par-dessus le rôle, jamais pour le compte plateforme.
+  if (userId && role !== 'SUPER_ADMIN_GLOBAL') {
+    const overrides = await db.userPermissionOverride.findMany({
+      where: { userId },
+      select: { permission: true, granted: true },
+    })
+    for (const o of overrides) {
+      const i = base.indexOf(o.permission)
+      if (o.granted && i < 0) base.push(o.permission)
+      if (!o.granted && i >= 0) base.splice(i, 1)
+    }
+  }
   // ── Permission dérivée : grille tarifaire de l'école (frais scolaires).
   // Les routes /api/school-fees exigeaient 'school:update', qui n'existe dans
   // AUCUNE liste de base (seulement dans les listes de retrait de forfait et
@@ -635,7 +648,7 @@ async function getEffectivePermissions(role: string, schoolId: string | null): P
   }
   if (!schoolId) return base
 
-  const school = await db.school.findUnique({ where: { id: schoolId }, select: { subscriptionTier: true } })
+  const school = schoolId && (await db.school.findUnique({ where: { id: schoolId }, select: { subscriptionTier: true } }))
   const tier = school?.subscriptionTier || 'FREEMIUM'
 
   // --- Rôles DIRECTION_* d'une école FREEMIUM : bonus SECRETARY (gérance de
@@ -660,7 +673,7 @@ async function getEffectivePermissions(role: string, schoolId: string | null): P
 export async function requirePermission(request: NextRequest, permission: string): Promise<{ user: AuthUser } | { error: Response }> {
   const authResult = await requireAuth(request);
   if ('error' in authResult) return authResult;
-  const perms = await getEffectivePermissions(authResult.user.role, authResult.user.schoolId)
+  const perms = await getEffectivePermissions(authResult.user.role, authResult.user.schoolId, authResult.user.id)
   if (!perms.includes('*') && !perms.includes(permission)) {
     return { error: Response.json({ error: 'Permission insuffisante' }, { status: 403 }) };
   }
@@ -759,6 +772,11 @@ export const ROLE_LEVELS: Record<string, number> = {
 
 export function getRoleLevel(role: string): number {
   return ROLE_LEVELS[role] ?? 0;
+}
+
+/** Vrai si le rôle est déclaré (allowlist de ROLE_LEVELS) — rejette l'inconnu. */
+export function isKnownRole(role: unknown): role is string {
+  return typeof role === 'string' && Object.prototype.hasOwnProperty.call(ROLE_LEVELS, role);
 }
 
 // Rôles internes à une école. Seul SUPER_ADMIN_GLOBAL peut créer

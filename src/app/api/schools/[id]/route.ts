@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requirePermission, requireRole, verifySchoolAccess, sanitizeError, type AuthUser } from '@/lib/auth';
 import { archiveExcessStudents, restoreArchivedStudents } from '@/lib/archive';
+import { normalizeSchoolSystemInput, getClassesForSystem } from '@/lib/educational-systems';
 
 export async function GET(
   request: NextRequest,
@@ -137,6 +138,20 @@ export async function PUT(
       }
     }
 
+    // ── Validation système éducatif / niveau ─────────────────────────────
+    // Même règle qu'à la création (fonction partagée).
+    if (updateData.educationalSystem !== undefined || updateData.schoolLevel !== undefined) {
+      const normalized = normalizeSchoolSystemInput(
+        updateData.educationalSystem ?? existing.educationalSystem,
+        updateData.schoolLevel !== undefined ? updateData.schoolLevel : existing.schoolLevel
+      );
+      if (normalized.error) {
+        return NextResponse.json({ error: normalized.error }, { status: 400 });
+      }
+      if (updateData.educationalSystem !== undefined) updateData.educationalSystem = normalized.system;
+      if (updateData.schoolLevel !== undefined) updateData.schoolLevel = normalized.level;
+    }
+
     // SCHOOL_ADMIN (sa propre école) : infos de base modifiables (nom, email,
     // adresse…) — le PUT renvoyait avant un succès trompeur en supprimant tout
     // sauf logo/coverImage : impossible de changer l'email de l'école.
@@ -146,6 +161,7 @@ export async function PUT(
       'name', 'shortName', 'email', 'phone', 'address', 'city', 'province',
       'country', 'description', 'history', 'mission', 'establishmentYear',
       'schoolType', 'schoolCategory', 'maxStudents', 'schoolLevel',
+      'educationalSystem',
       'logo', 'coverImage',
     ];
     if (isSchoolAdminSelf) {
@@ -189,6 +205,72 @@ export async function PUT(
       }
     }
 
+    // ── SYNCHRONISATION DES CLASSES au changement de système/niveau ──────
+    // Exécutée AVANT la mise à jour de l'école : une erreur ici renvoie un 4xx/5xx
+    // sans laisser l'école modifiée à moitié.
+    //  - classes manquantes créées ;
+    //  - classes en trop supprimées SEULEMENT si vides : aucun élève, note,
+    //    matière ni devoir (ces relations n'ont pas onDelete: Cascade →
+    //    une suppression aveugle aurait échoué en 500) ;
+    //  - sinon conservées et signalées (jamais de perte de données).
+    // Désactivable avec `syncClasses: false` dans le corps de la requête.
+    let classesSync: {
+      created: number; removed: number; kept: number; skippedNonEmpty: string[];
+    } | null = null;
+    const systemChanged = typeof updateData.educationalSystem === 'string' && updateData.educationalSystem !== existing.educationalSystem;
+    const levelChanged = updateData.schoolLevel !== undefined && (updateData.schoolLevel || null) !== (existing.schoolLevel || null);
+    if ((systemChanged || levelChanged) && body.syncClasses !== false) {
+      const schoolYear = await db.schoolYear.findFirst({
+        where: { schoolId: id },
+        orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
+      });
+      if (schoolYear) {
+        const nextSystem = (updateData.educationalSystem as string | undefined) ?? existing.educationalSystem;
+        const nextLevel = updateData.schoolLevel !== undefined ? (updateData.schoolLevel as string | null) : existing.schoolLevel;
+        const templates = getClassesForSystem(nextSystem, nextLevel, true);
+        const wantedNames = new Set(templates.map(t => t.name));
+        const current = await db.class.findMany({
+          where: { schoolId: id, schoolYearId: schoolYear.id },
+          select: {
+            id: true, name: true,
+            _count: { select: { students: true, grades: true, subjects: true, homeworks: true } },
+          },
+        });
+        const currentNames = new Set(current.map(c => c.name));
+        const toCreate = templates.filter(t => !currentNames.has(t.name));
+        const skippedNonEmpty: string[] = [];
+        const toRemove: string[] = [];
+        for (const c of current) {
+          if (wantedNames.has(c.name)) continue;
+          const count = c._count as { students: number; grades: number; subjects: number; homeworks: number };
+          if (count.students > 0 || count.grades > 0 || count.subjects > 0 || count.homeworks > 0) {
+            skippedNonEmpty.push(c.name);
+          } else {
+            toRemove.push(c.id);
+          }
+        }
+        let created = 0;
+        if (toCreate.length > 0) {
+          const res = await db.class.createMany({
+            data: toCreate.map(t => ({
+              name: t.name, section: t.section, level: t.level,
+              capacity: t.capacity ?? 40, schoolId: id, schoolYearId: schoolYear.id,
+            })),
+          });
+          created = res.count;
+        }
+        if (toRemove.length > 0) {
+          await db.class.deleteMany({ where: { id: { in: toRemove } } });
+        }
+        classesSync = {
+          created,
+          removed: toRemove.length,
+          kept: current.length - toRemove.length,
+          skippedNonEmpty,
+        };
+      }
+    }
+
     const school = await db.school.update({
       where: { id },
       data: updateData,
@@ -196,6 +278,7 @@ export async function PUT(
 
     return NextResponse.json({
       data: school,
+      ...(classesSync ? { classesSync } : {}),
       ...(tierChange ? {
         message:
           tierChange.archived > 0

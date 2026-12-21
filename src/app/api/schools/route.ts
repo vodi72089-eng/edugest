@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { requirePermission, requireAuth, safeParseInt, sanitizeError, AuthUser } from '@/lib/auth';
-import { getClassesForSystem } from '@/lib/educational-systems';
+import { getClassesForSystem, normalizeSchoolSystemInput } from '@/lib/educational-systems';
 
 function generateRandomPassword(length: number = 12): string {
   return crypto.randomBytes(length).toString('base64').slice(0, length);
@@ -168,6 +168,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ── Validation du système éducatif et du niveau ─────────────────────
+    // Avant : valeurs libres. Un ID inconnu était stocké tel quel tandis que
+    // les classes étaient générées avec le système par défaut (RDC) → école
+    // incohérente. Règle partagée avec PUT, normalisée en majuscules.
+    const systemInput = normalizeSchoolSystemInput(educationalSystem, schoolLevel);
+    if (systemInput.error) {
+      return NextResponse.json({ error: systemInput.error }, { status: 400 });
+    }
+    const normalizedSystem = systemInput.system!;
+    const normalizedLevel = systemInput.level ?? null;
+
     // Check for duplicate school email
     const existingSchool = await db.school.findFirst({ where: { email } });
     if (existingSchool) {
@@ -192,8 +203,8 @@ export async function POST(request: NextRequest) {
         description: description || null,
         schoolType: schoolType || 'MIXTE',
         schoolCategory: schoolCategory || 'PRIVEE',
-        schoolLevel: schoolLevel || null,
-        educationalSystem: educationalSystem || 'RDC',
+        schoolLevel: normalizedLevel,
+        educationalSystem: normalizedSystem,
         maxStudents: maxStudents || 100,
         establishmentYear: establishmentYear || null,
         mission: mission || null,
@@ -261,7 +272,7 @@ export async function POST(request: NextRequest) {
     // ── Génération des classes selon le système éducatif (avec options) ────
     let classesCreated = 0;
     if (!skipDefaultClasses) {
-      const templates = getClassesForSystem(educationalSystem, schoolLevel, true);
+      const templates = getClassesForSystem(normalizedSystem, normalizedLevel, true);
       if (templates.length > 0) {
         const result = await db.class.createMany({
           data: templates.map(t => ({

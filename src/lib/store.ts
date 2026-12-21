@@ -165,6 +165,7 @@ export type ViewType =
   | 'whatsapp-config'
   | 'platform-control'
   | 'personnel'
+  | 'teacher-signup'
   | 'settings'
   | 'school-reviews'
   | 'payment-verification'

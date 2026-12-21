@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE, SUCCESS, DANGER, WARNING } from '@/lib/constants'
 import {
   BookOpen, Search, Rocket, Building2, ArrowRightLeft, ShieldAlert, CreditCard,
-  Mail, LifeBuoy, MessageCircleQuestion, type LucideIcon,
+  Mail, LifeBuoy, MessageCircleQuestion, GraduationCap, type LucideIcon,
 } from 'lucide-react'
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -34,14 +34,14 @@ const SECTIONS: DocSection[] = [
     title: 'Démarrer',
     icon: Rocket,
     summary: 'Créer une école, inviter le personnel, connecter les parents',
-    keywords: ['école', 'onboarding', 'invitation', 'rôles', 'parents', 'super admin', 'classes', 'élèves'],
+    keywords: ['école', 'onboarding', 'invitation', 'rôles', 'parents', 'super admin', 'classes', 'élèves', 'système éducatif', 'RDC', 'Belgique', 'France'],
     blocks: [
       { kind: 'p', text: 'Bienvenue sur Kelasi 360 ! Voici le chemin complet pour lancer votre établissement en quelques minutes.' },
       {
         kind: 'list',
         items: [
-          'Créer une école : depuis la page d’accueil, cliquez « Créer mon école » et renseignez les informations demandées — nom complet, sigle, ville, province, contacts.',
-          'Onboarding guidé : une fois l’école créée, suivez les étapes — création des classes et des sections (Maternelle, Primaire, Secondaire), saisie ou import des élèves, affectation du personnel, configuration des frais scolaires.',
+          'Créer une école : depuis la page d’accueil, cliquez « Créer mon école » et renseignez les informations demandées — nom complet, sigle, ville, province, contacts, et le système éducatif (voir la section « Systèmes éducatifs »).',
+          'Onboarding guidé : une fois l’école créée, suivez les étapes — classes générées automatiquement selon votre système éducatif et le niveau choisi (Maternelle, Primaire, Secondaire ou Polyvalente), saisie ou import des élèves, affectation du personnel, configuration des frais scolaires.',
           'Invitations du personnel : invitez vos collaborateurs depuis le menu Personnel. Chacun reçoit un accès limité à son rôle.',
           'Connexion parents : les parents se connectent avec leur numéro de téléphone et leur mot de passe ; ils ne voient que leurs enfants (paiements, résultats, discipline, communications).',
         ],
@@ -60,6 +60,35 @@ const SECTIONS: DocSection[] = [
           'Médical — infirmerie, visites et dossiers de santé.',
         ],
       },
+    ],
+  },
+  {
+    id: 'systemes',
+    title: 'Systèmes éducatifs',
+    icon: GraduationCap,
+    summary: 'RDC, Belgique, France, Anglophone, Francophone : vos classes créées automatiquement',
+    keywords: ['système éducatif', 'système scolaire', 'RDC', 'Congo', 'Belgique', 'France', 'Anglophone', 'Francophone', 'classes', 'options', 'filières', 'polyvalente'],
+    blocks: [
+      { kind: 'p', text: 'À la création de votre école, vous choisissez un système éducatif : les classes de votre établissement sont alors créées automatiquement, avec leurs options (filières) et leurs horaires types. Ce qui est affiché sur la page d’accueil est exactement ce qui sera créé.' },
+      {
+        kind: 'list',
+        items: [
+          'RDC (République démocratique du Congo) : Maternelle, Primaire (1ère à 6ème) et Humanités secondaires.',
+          'Belgique : P1 à P6 (primaire) et S1 à S6 (secondaire).',
+          'France : CP, CE1, CE2, CM1, CM2, 6ème à 3ème, puis lycée.',
+          'Anglophone : Class 1–6, Form 1–5, Lower Sixth et Upper Sixth.',
+          'Francophone (Afrique francophone) : SIL, CP, CE1, CE2, CM1, CM2, 6ème à 3ème, puis lycée.',
+        ],
+      },
+      { kind: 'p', text: 'Le niveau de l’école précise ce que vous gérez : Maternelle, Primaire, Secondaire, ou Polyvalente (tous les niveaux dans un même établissement). Vous ne recevez que les classes du niveau choisi.' },
+      {
+        kind: 'list',
+        items: [
+          'Changer plus tard : votre administrateur d’école peut modifier le système ou le niveau dans les Paramètres de l’école. Les classes manquantes sont ajoutées et celles devenues inutiles sont retirées.',
+          'Aucune perte de données : une classe qui contient déjà des élèves, des notes, des matières ou des devoirs n’est jamais supprimée ; elle est conservée et signalée dans le résultat.',
+        ],
+      },
+      { kind: 'note', tone: 'gold', text: 'Découvrez les parcours officiels de chaque système (classes, options populaires, horaires) dans la section « Les systèmes scolaires intégrés » de la page d’accueil.' },
     ],
   },
   {

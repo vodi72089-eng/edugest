@@ -95,10 +95,11 @@ export async function POST(request: NextRequest) {
       // on expose le code de test avec `delivery: 'dev'`.
       if (process.env.NODE_ENV === 'production') {
         console.error('[ForgotPassword] Aucun canal WhatsApp/SMS configuré — reset impossible pour', normalizedPhone)
-        return NextResponse.json(
-          { error: "Aucun canal d'envoi (WhatsApp/SMS) n'est configuré sur cette instance. Contactez l'administrateur de votre école." },
-          { status: 503 }
-        )
+        // ANTI-ÉNUMÉRATION : même réponse générique que pour un numéro inconnu.
+        // Un message d'erreur spécifique révélerait que le compte existe.
+        return NextResponse.json({
+          message: 'Si un compte existe avec ce numéro, un code de réinitialisation a été envoyé.',
+        })
       }
       console.log(`[ForgotPassword] (dev, aucune API connectée) Code for ${normalizedPhone}: ${code}`)
       return NextResponse.json({

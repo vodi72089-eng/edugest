@@ -49,6 +49,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ── SSRF : l'URL vient du client (exe) et est appelée par le SERVEUR ────
+    // Sans liste blanche, on pouvait la faire pointer vers un service interne
+    // (metadata cloud, admin local…) même si la réponse ne revenait qu'en
+    // partie. Seuls la plateforme par défaut et les hôtes explicitement
+    // autorisés par PLATFORM_ALLOWED_HOSTS sont acceptés.
+    let issuerHost = '';
+    try { issuerHost = new URL(issuer).host.toLowerCase(); } catch { issuerHost = ''; }
+    const allowedHosts = new Set(
+      [
+        new URL(process.env.PLATFORM_BASE_URL || 'https://kelasi360.eluymas82.workers.dev').host.toLowerCase(),
+        ...(process.env.PLATFORM_ALLOWED_HOSTS || '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean),
+      ]
+    );
+    if (!issuerHost || !allowedHosts.has(issuerHost)) {
+      return NextResponse.json(
+        { error: 'Adresse de plateforme non autorisée.' },
+        { status: 400 },
+      );
+    }
+
     let res: Response;
     try {
       res = await fetch(`${issuer}/api/sync/token`, {

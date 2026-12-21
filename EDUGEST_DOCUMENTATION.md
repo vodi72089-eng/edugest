@@ -138,6 +138,10 @@ edugest/
 | isActive | Boolean | École active |
 | schoolType | String | MATERNELLE/PRIMAIRE/SECONDAIRE/MIXTE |
 | schoolCategory | String | PRIVEE/PUBLIQUE |
+| schoolLevel | String? | MATERNELLE/POLYVALENTE/PRIMAIRE/SECONDAIRE (filtre les classes générées) |
+| educationalSystem | String | RDC (défaut) / BELGIUM / FRANCE / ANGLOPHONE / FRANCOPHONE |
+
+**Systèmes éducatifs** : à la création d'une école, `educationalSystem` + `schoolLevel` déterminent les classes créées automatiquement (`src/lib/educational-systems.ts`, `getClassesForSystem`). Le catalogue est exposé publiquement par `GET /api/educational-systems` (parcours, options/filières, horaires). Seuls les identifiants connus sont acceptés (400 sinon) ; `POLYVALENTE` génère toutes les sections.
 
 ### Modèle Utilisateur (`User`)
 

@@ -545,6 +545,12 @@ export const EDUCATIONAL_SYSTEMS: Record<EducationalSystemId, EducationalSystemI
 
 export const EDUCATIONAL_SYSTEMS_LIST: EducationalSystemInfo[] = Object.values(EDUCATIONAL_SYSTEMS)
 
+/** Vrai si l'identifiant correspond à un système éducatif connu. */
+export function isValidEducationalSystemId(id?: string | null): id is EducationalSystemId {
+  if (!id) return false
+  return Object.prototype.hasOwnProperty.call(EDUCATIONAL_SYSTEMS, id.toUpperCase())
+}
+
 export function getEducationalSystem(id?: string | null): EducationalSystemInfo {
   if (!id) return EDUCATIONAL_SYSTEMS.RDC
   const upper = id.toUpperCase() as EducationalSystemId
@@ -569,9 +575,45 @@ const SECTION_FILTERS: Record<string, SectionKey[]> = {
   MATERNELLE: ['MATERNELLE'],
   PRIMAIRE: ['PRIMAIRE'],
   SECONDAIRE: ['SECONDAIRE'],
+  // POLYVALENTE = tous les niveaux (école qui combine plusieurs sections).
+  // Sans cette entrée, la valeur retombait sur `ALL_SECTIONS` par accident :
+  // une école maternelle-only recevait aussi le primaire et le secondaire.
+  POLYVALENTE: ['MATERNELLE', 'PRIMAIRE', 'SECONDAIRE'],
 }
 
 const ALL_SECTIONS: SectionKey[] = ['MATERNELLE', 'PRIMAIRE', 'SECONDAIRE']
+
+/** Vrai si le niveau d'école est supporté (ou vide = toutes sections). */
+export function isValidSchoolLevel(level?: string | null): boolean {
+  if (!level) return true
+  return Object.prototype.hasOwnProperty.call(SECTION_FILTERS, level.toUpperCase())
+}
+
+/**
+ * Valide et normalise un couple système/niveau venant d'une requête.
+ * Partagé par POST et PUT /api/schools pour éviter deux règles divergentes.
+ *
+ * @returns les valeurs normalisées, ou `error` (message à renvoyer en 400).
+ */
+export function normalizeSchoolSystemInput(
+  systemInput: unknown,
+  levelInput: unknown,
+  defaultSystem: string = 'RDC'
+): { system?: string; level?: string | null; error?: string } {
+  const system = typeof systemInput === 'string' && systemInput.trim()
+    ? systemInput.trim().toUpperCase()
+    : defaultSystem
+  if (!isValidEducationalSystemId(system)) {
+    return { error: `Système éducatif inconnu : ${String(systemInput)}` }
+  }
+  const level = typeof levelInput === 'string' && levelInput.trim()
+    ? levelInput.trim().toUpperCase()
+    : null
+  if (!isValidSchoolLevel(level)) {
+    return { error: `Niveau scolaire inconnu : ${String(levelInput)}` }
+  }
+  return { system, level }
+}
 
 /**
  * Génère les classes d'une école selon le système éducatif et son niveau.
@@ -586,6 +628,8 @@ export function getClassesForSystem(
   schoolLevel?: string | null,
   includeOptions: boolean = true
 ): ClassTemplate[] {
+  // Niveau inconnu : on génère tout plutôt que rien (défaut historique),
+  // mais les points d'entrée API le rejettent désormais en amont.
   const wanted = schoolLevel ? SECTION_FILTERS[schoolLevel.toUpperCase()] : undefined
   const sections = wanted || ALL_SECTIONS
   const parcours = getParcoursForSystem(systemId)

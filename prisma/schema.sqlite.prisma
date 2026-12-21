@@ -79,6 +79,8 @@ model School {
   medicalDispensations  MedicalDispensation[]
   medicalDocuments      MedicalDocument[]
   qrCodes               SchoolQrCode[]
+  teacherInvites        TeacherInvite[]
+  teacherSignupRequests TeacherSignupRequest[]
   documents             DocumentVerification[]
   platformEvents        PlatformEvent[]
   repechageExams        RepechageExam[]
@@ -118,6 +120,7 @@ model User {
   homeworkReads   HomeworkRead[]
   convocationReads ConvocationRead[]
   teacherAssignments TeacherAssignment[]
+  permissionOverrides UserPermissionOverride[]
   teacherAttendanceRecords TeacherAttendanceRecord[]
   pushSubscriptions PushSubscription[]
   infirmaryVisitsRecorded InfirmaryVisit[] @relation("RecordedVisits")
@@ -1002,6 +1005,73 @@ model SchoolPhoto {
   createdAt DateTime @default(now())
 
   @@index([schoolId, createdAt])
+}
+
+// Invitations enseignants : l'admin d'école génère un lien/QR unique ; le
+// professeur remplit un formulaire pas à pas et choisit son mot de passe.
+// Aucun mot de passe en clair n'est visible par l'admin.
+model TeacherInvite {
+  id        String    @id @default(cuid())
+  schoolId  String
+  token     String    @unique
+  label     String?
+  expiresAt DateTime
+  maxUses   Int       @default(1)
+  uses      Int       @default(0)
+  isActive  Boolean   @default(true)
+  createdBy String?
+  createdAt DateTime  @default(now())
+
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  requests  TeacherSignupRequest[]
+
+  @@index([schoolId])
+}
+
+// Demande d'inscription d'un professeur via un lien/QR d'invitation.
+// L'admin l'examine (nom, photo, classes, cours, titulaire) puis l'approuve :
+// le compte User n'est créé qu'à l'approbation, avec le mot de passe choisi
+// par le professeur (stocké ici haché, jamais renvoyé à l'admin).
+model TeacherSignupRequest {
+  id           String   @id @default(cuid())
+  inviteId     String
+  schoolId     String
+  name         String
+  phone        String
+  email        String?
+  passwordHash String
+  passwordEnc  String? // chiffré (AES-GCM) : visible par l'admin, effacé après décision
+  photoUrl     String?
+  classIds     String?  // JSON : ids de classes existantes demandées
+  newClasses   String?  // JSON : [{ name, section, level }] à créer
+  subjectNames String?  // JSON : cours enseignés
+  isTitulaire  Boolean  @default(false)
+  status       String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  createdUserId String?
+  createdAt    DateTime @default(now())
+
+  invite    TeacherInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  school    School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status])
+}
+
+// Permissions personnalisées par compte : l'admin d'école peut accorder ou
+// retirer des permissions à UN utilisateur précis, en plus de celles de son rôle.
+model UserPermissionOverride {
+  id          String   @id @default(cuid())
+  userId      String
+  permission  String
+  granted     Boolean // true = accordée en plus du rôle, false = retirée
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permission])
+  @@index([userId])
 }
 
 // ─── Tokens de réinitialisation de mot de passe ───
