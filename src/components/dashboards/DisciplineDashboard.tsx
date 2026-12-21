@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useEduGestStore, authFetch } from '@/lib/store'
 import { Ban, AlertTriangle, Award } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { toast } from 'sonner'
 import { DANGER, WARNING, SUCCESS, GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE } from '@/lib/constants'
 import StatCard from './StatCard'
@@ -65,9 +66,9 @@ export default function DisciplineDashboardView() {
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-        <StatCard label="Liste Noire" value={String(stats.blacklist)} icon={<Ban size={16} />} color={DANGER} onClick={() => { setDisciplineTab('BLACKLIST'); setCurrentView('discipline') }} />
-        <StatCard label="Liste Grise" value={String(stats.greylist)} icon={<AlertTriangle size={16} />} color={WARNING} onClick={() => { setDisciplineTab('GREYLIST'); setCurrentView('discipline') }} />
-        <StatCard label="Liste Blanche" value={String(stats.whitelist)} icon={<Award size={16} />} color={SUCCESS} onClick={() => { setDisciplineTab('WHITELIST'); setCurrentView('discipline') }} />
+        <StatCard label="Liste Noire" value={String(stats.blacklist)} icon={<AnimatedIcon name='interdiction' size={26} />} color={DANGER} onClick={() => { setDisciplineTab('BLACKLIST'); setCurrentView('discipline') }} />
+        <StatCard label="Liste Grise" value={String(stats.greylist)} icon={<AnimatedIcon name='notifications' size={26} />} color={WARNING} onClick={() => { setDisciplineTab('GREYLIST'); setCurrentView('discipline') }} />
+        <StatCard label="Liste Blanche" value={String(stats.whitelist)} icon={<AnimatedIcon name='medaille' size={26} />} color={SUCCESS} onClick={() => { setDisciplineTab('WHITELIST'); setCurrentView('discipline') }} />
       </div>
     </div>
   )

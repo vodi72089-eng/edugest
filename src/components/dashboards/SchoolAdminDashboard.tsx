@@ -10,6 +10,7 @@ import {
   Activity, AlertTriangle, CheckCircle, ArrowUpRight, TrendingUp,
   Clock, HeartPulse
 } from 'lucide-react';
+import { AnimatedIcon } from '@/components/animated/animated-icon';
 import { GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE } from '@/lib/constants';
 
 export default function SchoolAdminDashboard() {
@@ -275,7 +276,7 @@ export default function SchoolAdminDashboard() {
             onClick={() => setCurrentView('students')}
             className="p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 transition text-left group"
           >
-            <Users size={18} className="text-amber-600 mb-2 group-hover:scale-110 transition-transform" />
+            <AnimatedIcon name='eleves' size={30} className="mb-2" animateOnHover />
             <div className="text-xs font-bold text-slate-800">Gestion Élèves</div>
             <div className="text-[10px] text-slate-500">Inscriptions & Fiches</div>
           </button>
@@ -284,7 +285,7 @@ export default function SchoolAdminDashboard() {
             onClick={() => hasPersonnelAccess ? setCurrentView('personnel') : requestFeature('Personnel (profs & staff)', 'ESSENTIEL')}
             className="p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 transition text-left group"
           >
-            <GraduationCap size={18} className="text-blue-600 mb-2 group-hover:scale-110 transition-transform" />
+            <AnimatedIcon name='personnel' size={30} className="mb-2" animateOnHover />
             <div className="text-xs font-bold text-slate-800">Personnel</div>
             <div className="text-[10px] text-slate-500">Profs & Staff</div>
           </button>
@@ -293,7 +294,7 @@ export default function SchoolAdminDashboard() {
             onClick={() => setCurrentView('payments')}
             className="p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 transition text-left group"
           >
-            <CreditCard size={18} className="text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+            <AnimatedIcon name='paiements' size={30} className="mb-2" animateOnHover />
             <div className="text-xs font-bold text-slate-800">Finances</div>
             <div className="text-[10px] text-slate-500">Caisse & Reçus</div>
           </button>
@@ -313,7 +314,7 @@ export default function SchoolAdminDashboard() {
             onClick={() => limits.medicalAccess ? setCurrentView('medical') : requestFeature('Service médical (infirmerie & santé)', getMinTierForFeature('medical'))}
             className="p-3.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50/40 transition text-left group"
           >
-            <HeartPulse size={18} className="text-rose-600 mb-2 group-hover:scale-110 transition-transform" />
+            <AnimatedIcon name='service-medical' size={30} className="mb-2" animateOnHover />
             <div className="text-xs font-bold text-slate-800">Service Médical</div>
             <div className="text-[10px] text-slate-500">
               {limits.medicalAccess ? 'Infirmerie & Santé' : 'Offre Pro'}
@@ -324,7 +325,7 @@ export default function SchoolAdminDashboard() {
             onClick={() => setCurrentView('settings')}
             className="p-3.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 transition text-left group"
           >
-            <Shield size={18} className="text-slate-600 mb-2 group-hover:scale-110 transition-transform" />
+            <AnimatedIcon name='parametres' size={30} className="mb-2" animateOnHover />
             <div className="text-xs font-bold text-slate-800">Paramètres</div>
             <div className="text-[10px] text-slate-500">École & Année</div>
           </button>

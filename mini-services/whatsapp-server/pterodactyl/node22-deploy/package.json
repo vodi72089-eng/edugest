@@ -1,0 +1,10 @@
+{
+  "name": "bailys-whatsapp-node22",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serveur WhatsApp BAILYS (Baileys) — bundle Node 22, sans npm install",
+  "scripts": {
+    "start": "node index.mjs"
+  }
+}

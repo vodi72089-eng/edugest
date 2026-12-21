@@ -12,12 +12,14 @@
 import { db } from '@/lib/db';
 import { convertCurrency } from '@/lib/exchange-rate-server';
 import { decryptSecret } from '@/lib/gateway-keys';
+import { initializeMonerooPayment } from '@/lib/moneroo';
 import { randomBytes } from 'crypto';
 
 /** École sentinelle : passerelles de paiement de la PLATEFORME (abonnements EduGest) */
 export const PLATFORM_SCHOOL_ID = '__PLATFORM__';
 
 export type GatewayType =
+  | 'MONEROO'
   | 'MPESA'
   | 'ORANGE_MONEY'
   | 'AIRTEL_MONEY'
@@ -75,6 +77,16 @@ export const GATEWAY_INFO: Record<GatewayType, {
   logo: string;
   requiresWebhook: boolean;
 }> = {
+  MONEROO: {
+    name: 'MONEROO',
+    displayName: 'Moneroo',
+    description: 'Agrégateur unique : mobile money, cartes, virement (multi-pays)',
+    supportedCurrencies: ['CDF', 'XOF', 'XAF', 'GNF', 'NGN', 'KES', 'USD', 'EUR'],
+    supportedMethods: ['mobile_money', 'card', 'bank_transfer'],
+    icon: '🌍',
+    logo: '/logos/payment/moneroo.svg',
+    requiresWebhook: true,
+  },
   VISA: {
     name: 'VISA',
     displayName: 'Visa',
@@ -258,6 +270,9 @@ export async function initiatePayment(
     let response: PaymentResponse;
 
     switch (gatewayType) {
+      case 'MONEROO':
+        response = await processMonerooPayment(credConfig, request, reference);
+        break;
       case 'MPESA':
         response = await processMpesaPayment(credConfig, request, reference);
         break;
@@ -351,6 +366,72 @@ function assertPublicAppUrl(gateway: string, appUrl: string): string | null {
 // espaces (format attendu par M-Pesa PartyA/PhoneNumber et Airtel msisdn).
 function sanitizeMsisdn(phone: string | undefined): string {
   return String(phone || '').replace(/[^0-9]/g, '');
+}
+
+// ─── Moneroo (agrégateur unique multi-pays) ─────────────────────────────────
+// Mapping des identifiants (PaymentGatewayConfig) :
+//   apiKey       = clé SECRÈTE Moneroo (Bearer) — obligatoire
+//   webhookSecret = secret de signature du webhook (X-Moneroo-Signature)
+//   merchantId   = code pays ISO par défaut (CD, SN, CI…) — optionnel
+// Le checkout est HÉBERGÉ : aucune donnée de carte ne transite par nos serveurs.
+async function processMonerooPayment(
+  config: any,
+  request: PaymentRequest,
+  reference: string
+): Promise<PaymentResponse> {
+  if (config.isTestMode || !config.apiKey) {
+    return {
+      success: true,
+      reference,
+      gatewayTransactionId: `MONEROO-TEST-${Date.now()}`,
+      status: 'PENDING',
+      message: 'Paiement Moneroo simulé (mode test) — en attente de confirmation',
+      testMode: true,
+    };
+  }
+
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
+  const appUrlError = assertPublicAppUrl('Moneroo', appUrl);
+  if (appUrlError) {
+    return { success: false, reference, status: 'FAILED', message: appUrlError };
+  }
+
+  const [firstName, ...rest] = (request.customerName || 'Client EduGest').trim().split(/\s+/);
+  const result = await initializeMonerooPayment({
+    secretKey: config.apiKey,
+    amount: request.amount,
+    currency: request.currency,
+    description: request.description || `Paiement ${reference}`,
+    returnUrl: `${appUrl}/?payment=moneroo&ref=${encodeURIComponent(reference)}`,
+    customer: {
+      email: request.customerEmail || 'client@edugest.app',
+      firstName: firstName || 'Client',
+      lastName: rest.join(' ') || 'EduGest',
+      phone: request.customerPhone,
+    },
+    metadata: {
+      reference,
+      schoolId: request.schoolId,
+      ...(request.studentId ? { studentId: request.studentId } : {}),
+      ...(request.paymentRecordId ? { paymentRecordId: request.paymentRecordId } : {}),
+    },
+    restrictCountryCode: config.merchantId || undefined,
+  });
+
+  if (!result.success) {
+    return { success: false, reference, status: 'FAILED', message: result.message || 'Échec initiation Moneroo' };
+  }
+  if (!result.checkoutUrl) {
+    return { success: false, reference, status: 'FAILED', message: 'Moneroo n’a pas retourné d’URL de paiement' };
+  }
+  return {
+    success: true,
+    reference,
+    gatewayTransactionId: result.paymentId || reference,
+    checkoutUrl: result.checkoutUrl,
+    status: 'PENDING',
+    message: 'Lien de paiement Moneroo généré',
+  };
 }
 
 // ─── M-Pesa ─────────────────────────────────────────────────────────────────

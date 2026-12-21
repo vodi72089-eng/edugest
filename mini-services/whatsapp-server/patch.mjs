@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 
-const file = join(import.meta.dir, 'node_modules', '@trashcore', 'baileys', 'lib', 'Socket', 'luxu.js');
+const file = join(import.meta.dir, 'node_modules', 'baileys-2026', 'lib', 'Socket', 'luxu.js');
 if (!existsSync(file)) {
   console.log('[patch] luxu.js introuvable — rien à faire');
   process.exit(0);

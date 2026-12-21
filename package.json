@@ -9,7 +9,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build && node scripts/copy-standalone-assets.mjs",
+    "build": "node scripts/clean-next-junctions.mjs && next build && node scripts/copy-standalone-assets.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
     "db:push": "prisma db push --accept-data-loss",
@@ -20,7 +20,10 @@
     "build:vinext": "vite build && node scripts/copy-afm.mjs",
     "whatsapp": "cd mini-services/whatsapp-server && bun install && bun run dev",
     "whatsapp:start": "cd mini-services/whatsapp-server && bun install && bun run start",
-    "start:all": "bun run whatsapp & bun run dev"
+    "start:all": "bun run whatsapp & bun run dev",
+    "permissions:build": "node scripts/build-permissions.mjs",
+    "permissions:test": "cargo test --manifest-path rust/Cargo.toml -p permissions-core",
+    "payments:test": "node --test scripts/payment-tests/run-payment-tests.mjs && node scripts/payment-tests/run-ledger-db-tests.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

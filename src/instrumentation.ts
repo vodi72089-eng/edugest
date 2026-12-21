@@ -243,9 +243,16 @@ function buildPreloadList(): Promise<unknown>[] {
     import('./app/api/public/parent-register/route'),
     import('./app/api/public/schools/route'),
     import('./app/api/public/stats/route'),
-    import('./app/api/push/subscribe/route'),
-    import('./app/api/push/unsubscribe/route'),
-    import('./app/api/push/vapid/route'),
+    // EXCLUES du préchargement : ces routes importent web-push, dont le
+    // source fait `require('crypto')` (builtin Node non résolvable dans le
+    // bundle d'instrumentation Edge/CI) → « Module not found: Can't resolve
+    // 'crypto' » qui faisait échouer le RENDU DE TOUTES LES PAGES (500) en
+    // dev webpack (constaté le 27/11/2026). Même cause que import-db plus
+    // bas : elles sont chargées à la demande par le runtime Node, où
+    // 'crypto' se résout normalement — aucune perte fonctionnelle.
+    // import('./app/api/push/subscribe/route'),
+    // import('./app/api/push/unsubscribe/route'),
+    // import('./app/api/push/vapid/route'),
     import('./app/api/report-cards/route'),
     import('./app/api/reports/cashier/route'),
     import('./app/api/reports/pdf/route'),

@@ -5,6 +5,7 @@ import { useEduGestStore, authFetch, ViewType } from '@/lib/store'
 import { toast } from 'sonner'
 import type { StudentData } from '@/lib/types'
 import { Users, Shield, PenTool, BookOpen, FileText, CreditCard, Edit, Check, Camera, Bell, Calendar, IdCard } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { ACCENT, GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE, WARNING, DANGER, INFO } from '@/lib/constants'
 import { getInitials } from '@/lib/helpers'
 import { compressImage } from '@/lib/image-compress'
@@ -146,9 +147,9 @@ export default function ParentDashboard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-        <StatCard label="Mes enfants" value={String(children.length)} icon={<Users size={16} />} color={ACCENT} onClick={() => setCurrentView('students')} />
-        <StatCard label="Avertissements" value={String(recentDisciplineCount)} icon={<Shield size={16} />} color={INFO} onClick={() => setCurrentView('discipline')} />
-        <StatCard label="Devoirs à rendre" value={String(pendingHomework)} icon={<PenTool size={16} />} color={WARNING} onClick={() => setCurrentView('homework')} />
+        <StatCard label="Mes enfants" value={String(children.length)} icon={<AnimatedIcon name='eleves' size={26} />} color={ACCENT} onClick={() => setCurrentView('students')} />
+        <StatCard label="Avertissements" value={String(recentDisciplineCount)} icon={<AnimatedIcon name='notifications' size={26} />} color={INFO} onClick={() => setCurrentView('discipline')} />
+        <StatCard label="Devoirs à rendre" value={String(pendingHomework)} icon={<AnimatedIcon name='devoirs' size={26} />} color={WARNING} onClick={() => setCurrentView('homework')} />
       </div>
 
       <div className="flex items-center gap-2 mb-3">
@@ -159,7 +160,7 @@ export default function ParentDashboard() {
         <div className="text-center py-8" style={{ color: TEXT_MUTED_LUXE }}>Chargement de vos enfants...</div>
       ) : children.length === 0 ? (
         <div className="bg-white border border-[oklch(90%_0.01_175)] rounded-2xl p-8 text-center shadow-sm">
-          <Users size={32} className="mx-auto mb-3" style={{ color: TEXT_MUTED_LUXE }} />
+          <AnimatedIcon name='eleves' size={40} className="mx-auto mb-3" />
           <p className="font-medium" style={{ color: TEXT_PRIMARY }}>Aucun enfant associé</p>
           <p className="text-sm mt-1" style={{ color: TEXT_MUTED_LUXE }}>Contactez l&apos;administration pour associer vos enfants à votre compte.</p>
         </div>

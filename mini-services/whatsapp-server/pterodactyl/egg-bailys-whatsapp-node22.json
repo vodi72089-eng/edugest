@@ -1,0 +1,77 @@
+{
+  "_comment": "Egg Pterodactyl NodeJS 22 pour le serveur WhatsApp BAILYS d'EduGest / Kelasi 360. Dépendances déjà bundlées : aucun npm install.",
+  "meta": { "version": "PTDL_v2", "update_url": null },
+  "exported_at": "2026-12-19T00:00:00+00:00",
+  "name": "Bailys WhatsApp Server (NodeJS 22)",
+  "author": "eluym@edugest.app",
+  "description": "Serveur WhatsApp Baileys d'EduGest (natsu-baileys-v10, pairing code + anti-logout). Bundle Node 22 autonome : uploadez index.mjs + index.js + package.json, définissez les variables, démarrez.",
+  "features": null,
+  "docker_images": { "NodeJS 22": "node:22" },
+  "file_denylist": [],
+  "startup": "cd /home/container && node index.js",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\": \"démarré sur\"}",
+    "logs": "{}",
+    "stop": "^C"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\n# Aucune installation nécessaire : index.mjs contient toutes les dépendances.\ncd /home/container\nmkdir -p whatsapp-auth\necho \"Installation terminée.\"\n",
+      "container": "node:22",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": [
+    {
+      "name": "Hôte d'écoute",
+      "description": "0.0.0.0 obligatoire derrière Pterodactyl : le port alloué n'est joignable que si le processus écoute sur toutes les interfaces. Automatique si SERVER_PORT est injecté.",
+      "env_variable": "WA_HOST",
+      "default_value": "0.0.0.0",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string",
+      "field_type": "text"
+    },
+    {
+      "name": "Clé API",
+      "description": "Secret partagé avec l'application Next.js (en-tête x-api-key). Générer avec : openssl rand -hex 24. Doit être identique côté EduGest (WHATSAPP_API_KEY).",
+      "env_variable": "WHATSAPP_API_KEY",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string",
+      "field_type": "text"
+    },
+    {
+      "name": "Origines CORS",
+      "description": "Origines autorisées à appeler le serveur, séparées par des virgules (ex : https://app.kelasi360.com). Jamais * en production.",
+      "env_variable": "WHATSAPP_CORS_ORIGINS",
+      "default_value": "https://app.kelasi360.com",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string",
+      "field_type": "text"
+    },
+    {
+      "name": "Dossier de session",
+      "description": "Dossier des credentials WhatsApp (Baileys). Doit rester DANS le volume du serveur (/home/container) pour survivre aux redémarrages et être inclus dans les sauvegardes. Une seule instance peut l'utiliser à la fois.",
+      "env_variable": "WHATSAPP_AUTH_DIR",
+      "default_value": "/home/container/whatsapp-auth",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string",
+      "field_type": "text"
+    },
+    {
+      "name": "Environnement",
+      "description": "production impose une clé API (WHATSAPP_API_KEY) et refuse la clé de développement.",
+      "env_variable": "NODE_ENV",
+      "default_value": "production",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string",
+      "field_type": "text"
+    }
+  ]
+}

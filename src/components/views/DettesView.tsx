@@ -2,7 +2,7 @@
 
 import { toast } from 'sonner'
 import { useState, useEffect, useCallback } from 'react'
-import { AlertTriangle, Search, CreditCard, ArrowLeft, User, Phone, GraduationCap, Calendar, FileText, CheckCircle, XCircle, Clock } from 'lucide-react'
+import { AlertTriangle, Search, CreditCard, ArrowLeft, User, Phone, GraduationCap, Calendar, FileText, CheckCircle, XCircle, Clock, Send, X, MessageCircle } from 'lucide-react'
 import StudentAvatar from '@/components/ui/StudentAvatar'
 import { authFetch, useEduGestStore } from '@/lib/store'
 import { savePdfBlob, toastPdfSaved } from '@/lib/desktop-files'
@@ -67,6 +67,72 @@ export default function DettesView({ onNavigate, schoolId }: DettesViewProps) {
   const [search, setSearch] = useState('')
   const [selectedGroup, setSelectedGroup] = useState<GroupedStudent | null>(null)
   const { setPendingPaymentStudent } = useEduGestStore()
+
+  // ── Relances des impayés (API /api/debts/reminders) ──
+  interface ReminderFamily {
+    studentId: string
+    name: string
+    className: string
+    parentName: string | null
+    parentPhone: string | null
+    total: number
+    trimesters: string[]
+  }
+  const [showReminders, setShowReminders] = useState(false)
+  const [reminderFamilies, setReminderFamilies] = useState<ReminderFamily[]>([])
+  const [reminderSelected, setReminderSelected] = useState<Record<string, boolean>>({})
+  const [reminderChannel, setReminderChannel] = useState<'whatsapp' | 'sms'>('whatsapp')
+  const [reminderMessage, setReminderMessage] = useState('')
+  const [reminderLoading, setReminderLoading] = useState(false)
+  const [reminderSending, setReminderSending] = useState(false)
+  const [reminderResults, setReminderResults] = useState<Array<{ studentId: string; name: string; phone: string | null; sent: boolean; message: string }> | null>(null)
+
+  async function openReminders() {
+    setShowReminders(true)
+    setReminderResults(null)
+    setReminderLoading(true)
+    try {
+      const res = await authFetch(`/api/debts/reminders?schoolId=${schoolId}`)
+      if (!res.ok) { toast.error('Impossible de charger les familles à relancer'); return }
+      const j = await res.json()
+      const fams: ReminderFamily[] = j.data?.families || []
+      setReminderFamilies(fams)
+      const sel: Record<string, boolean> = {}
+      for (const f of fams) sel[f.studentId] = !!f.parentPhone
+      setReminderSelected(sel)
+    } catch {
+      toast.error('Erreur réseau')
+    } finally {
+      setReminderLoading(false)
+    }
+  }
+
+  async function sendReminders() {
+    const ids = reminderFamilies.filter((f) => reminderSelected[f.studentId] && f.parentPhone).map((f) => f.studentId)
+    if (ids.length === 0) { toast.error('Sélectionnez au moins une famille avec un téléphone'); return }
+    if (ids.length > 50) { toast.error('50 destinataires maximum par envoi'); return }
+    setReminderSending(true)
+    try {
+      const res = await authFetch('/api/debts/reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          schoolId,
+          studentIds: ids,
+          channel: reminderChannel,
+          ...(reminderMessage.trim() ? { message: reminderMessage.trim() } : {}),
+        }),
+      })
+      const j = await res.json()
+      if (!res.ok) { toast.error(j.error || 'Envoi refusé'); return }
+      setReminderResults(j.data.results)
+      toast.success(`${j.data.sent} relance(s) envoyée(s)`)
+    } catch {
+      toast.error('Erreur réseau pendant l’envoi')
+    } finally {
+      setReminderSending(false)
+    }
+  }
 
   const fetchDebts = useCallback(async () => {
     try {
@@ -159,6 +225,17 @@ export default function DettesView({ onNavigate, schoolId }: DettesViewProps) {
               {uniqueStudents} élève{uniqueStudents > 1 ? 's' : ''} en dette — {totalRemaining.toLocaleString('fr-FR')} CDF restant
             </p>
           </div>
+          <button
+            type="button"
+            onClick={openReminders}
+            style={{
+              marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '8px',
+              padding: '10px 16px', borderRadius: '8px', border: `1px solid ${COLORS.border}`,
+              background: COLORS.card, color: COLORS.text, fontWeight: '600', fontSize: '14px', cursor: 'pointer',
+            }}
+          >
+            <Send size={14} color={COLORS.primary} /> Relancer les impayés
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: '16px', marginBottom: '20px' }}>
@@ -261,6 +338,104 @@ export default function DettesView({ onNavigate, schoolId }: DettesViewProps) {
           </div>
         )}
       </div>
+
+      {showReminders && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+          onClick={() => setShowReminders(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reminders-title"
+            style={{ background: COLORS.card, borderRadius: '16px', padding: '24px', width: '100%', maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <h2 id="reminders-title" style={{ fontSize: '18px', fontWeight: 'bold', color: COLORS.text, margin: 0 }}>Relancer les impayés</h2>
+              <button type="button" onClick={() => setShowReminders(false)} aria-label="Fermer" style={{ border: 'none', background: 'transparent', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+              {(['whatsapp', 'sms'] as const).map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => setReminderChannel(ch)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px',
+                    border: `1px solid ${reminderChannel === ch ? COLORS.primary : COLORS.border}`,
+                    background: reminderChannel === ch ? '#fff7e6' : COLORS.card,
+                    color: COLORS.text, fontWeight: '600', fontSize: '13px', cursor: 'pointer',
+                  }}
+                >
+                  <MessageCircle size={13} /> {ch === 'whatsapp' ? 'WhatsApp' : 'SMS'}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              value={reminderMessage}
+              onChange={(e) => setReminderMessage(e.target.value)}
+              placeholder="Message personnalisé (optionnel) — {eleve}, {montant}, {devise}"
+              style={{ width: '100%', padding: '10px 12px', border: `1px solid ${COLORS.border}`, borderRadius: '8px', fontSize: '13px', marginBottom: '12px', boxSizing: 'border-box' }}
+            />
+
+            {reminderLoading ? (
+              <div style={{ textAlign: 'center', padding: '30px', color: COLORS.textMuted }}>Chargement…</div>
+            ) : reminderFamilies.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '30px', color: COLORS.textMuted }}>Aucune famille en retard.</div>
+            ) : (
+              <div style={{ maxHeight: '220px', overflowY: 'auto', border: `1px solid ${COLORS.border}`, borderRadius: '8px', marginBottom: '12px' }}>
+                {reminderFamilies.map((f) => (
+                  <label
+                    key={f.studentId}
+                    style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderBottom: `1px solid ${COLORS.border}`, fontSize: '13px', cursor: f.parentPhone ? 'pointer' : 'not-allowed', opacity: f.parentPhone ? 1 : 0.55 }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!!reminderSelected[f.studentId]}
+                      disabled={!f.parentPhone}
+                      onChange={(e) => setReminderSelected((s) => ({ ...s, [f.studentId]: e.target.checked }))}
+                    />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b>{f.name}</b> <span style={{ color: COLORS.textMuted }}>· {f.className} · {f.trimesters.join(', ')}</span>
+                      <br />
+                      <span style={{ color: COLORS.textMuted }}>{f.parentPhone || 'Aucun téléphone parent enregistré'}</span>
+                    </span>
+                    <span style={{ fontWeight: '700', color: COLORS.danger }}>{f.total.toLocaleString('fr-FR')}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={sendReminders}
+              disabled={reminderSending || reminderLoading}
+              style={{
+                width: '100%', padding: '11px', borderRadius: '8px', border: 'none',
+                background: COLORS.primary, color: '#1a1a2e', fontWeight: '700', fontSize: '14px',
+                cursor: reminderSending ? 'wait' : 'pointer', opacity: reminderSending ? 0.6 : 1,
+              }}
+            >
+              {reminderSending ? 'Envoi…' : `Envoyer les relances (${reminderChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'})`}
+            </button>
+
+            {reminderResults && (
+              <ul style={{ marginTop: '12px', maxHeight: '140px', overflowY: 'auto', fontSize: '12px', listStyle: 'none', padding: 0 }}>
+                {reminderResults.map((r) => (
+                  <li key={r.studentId} style={{ display: 'flex', gap: '8px', padding: '3px 0', color: r.sent ? COLORS.success : COLORS.danger }}>
+                    {r.sent ? <CheckCircle size={13} /> : <XCircle size={13} />}
+                    <span>{r.name} ({r.phone || 'sans téléphone'}) : {r.message}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

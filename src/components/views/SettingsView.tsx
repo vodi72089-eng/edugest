@@ -6,9 +6,11 @@ import type { SchoolData } from '@/lib/types'
 import { GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE, ACCENT, GOLD_SOFT, SUCCESS, DANGER } from '@/lib/constants'
 import { getInitials } from '@/lib/helpers'
 import { compressImage } from '@/lib/image-compress'
-import { Building2, MapPin, FileText, Save, Star, MessageCircle, Trash2, Camera, ImagePlus, Plus, Edit, X, GraduationCap, Monitor, Smartphone, LogOut, Tablet, Globe, Fingerprint, Palette, HardDriveDownload, LifeBuoy, RefreshCw, WifiOff, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Building2, MapPin, FileText, Save, Star, MessageCircle, Trash2, Camera, ImagePlus, Plus, Edit, X, GraduationCap, Monitor, Smartphone, LogOut, Tablet, Globe, Fingerprint, Palette, HardDriveDownload, LifeBuoy, RefreshCw, WifiOff, CheckCircle2, AlertTriangle, ClipboardList } from 'lucide-react'
 import PersonalizationView from './PersonalizationView'
 import HelpView from './HelpView'
+import AuditLogPanel from './AuditLogPanel'
+import { can } from '@/lib/client-permissions'
 import { toast } from 'sonner'
 import {
   activateAutoSync, clearSyncConfig, readSyncConfig, readSyncLast,
@@ -346,7 +348,7 @@ function SettingsViewInner() {
   const [comments, setComments] = useState<{ id: string; authorName: string; rating: number; comment: string; isApproved: boolean; createdAt: string }[]>([])
   const logoInputRef = useRef<HTMLInputElement | null>(null)
   const coverInputRef = useRef<HTMLInputElement | null>(null)
-  const [activeTab, setActiveTab] = useState<'info' | 'fees' | 'devices' | 'personalization' | 'aide'>(personalizationOnly ? 'personalization' : 'info')
+  const [activeTab, setActiveTab] = useState<'info' | 'fees' | 'devices' | 'personalization' | 'audit' | 'aide'>(personalizationOnly ? 'personalization' : 'info')
   const [fees, setFees] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
   // Galerie photo publique (page vitrique) — onglet Personnalisation.
@@ -391,6 +393,13 @@ function SettingsViewInner() {
   // Les autres rôles passent par le flux d'approbation.
   const isAdmin = userRole === 'SUPER_ADMIN_GLOBAL' ||
     (userRole === 'SCHOOL_ADMIN' && !!userData?.schoolId && userData.schoolId === getActiveSchoolId())
+
+  // Journal d'audit : permission 'audit:read' évaluée par le moteur Rust
+  // partagé (WASM dans le navigateur) via le miroir client.
+  const canReadAudit = can(
+    { role: userRole || '', schoolSubscriptionTier: userData?.subscriptionTier },
+    'audit:read'
+  )
 
   function loadSessions() {
     setLoadingSessions(true)
@@ -845,6 +854,11 @@ function SettingsViewInner() {
             <Palette size={14} className="inline mr-1" /> Personnalisation
           </button>
         )}
+        {canReadAudit && (
+          <button onClick={() => setActiveTab('audit')} className={`px-4 py-2 rounded-xl text-sm font-medium transition ${activeTab === 'audit' ? 'text-white' : ''}`} style={activeTab === 'audit' ? { background: `linear-gradient(135deg, ${ACCENT}, ${GOLD})` } : { color: TEXT_MUTED_LUXE }}>
+            <ClipboardList size={14} className="inline mr-1" /> Journal d&apos;audit
+          </button>
+        )}
         <button onClick={() => setActiveTab('aide')} className={`px-4 py-2 rounded-xl text-sm font-medium transition ${activeTab === 'aide' ? 'text-white' : ''}`} style={activeTab === 'aide' ? { background: `linear-gradient(135deg, ${ACCENT}, ${GOLD})` } : { color: TEXT_MUTED_LUXE }}>
           <LifeBuoy size={14} className="inline mr-1" /> Aide
         </button>
@@ -1294,6 +1308,7 @@ function SettingsViewInner() {
       </div>
       )}
 
+      {activeTab === 'audit' && canReadAudit && <AuditLogPanel />}
       {activeTab === 'aide' && <HelpView />}
 
       {activeTab === 'devices' && (

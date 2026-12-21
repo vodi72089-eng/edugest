@@ -5,6 +5,7 @@ import { requirePermission, verifySchoolAccess, verifyParentAccess, safeParseInt
 import { notifyGrade } from '@/lib/whatsapp-agent';
 import { tierAllowsParentGrades } from '@/lib/subscription';
 import { generateDocCode } from '@/lib/doc-codes';
+import { checkGradeLock } from '@/lib/grade-lock';
 
 export async function GET(request: NextRequest) {
   try {
@@ -260,6 +261,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Upsert grade based on unique constraint
+    // Verrou : un bulletin publié (ReportCard isUnlocked=false) fige les notes.
+    const lockCheck = await checkGradeLock(studentId, trimester, finalYearId);
+    if (lockCheck) return lockCheck.error;
+
     const grade = await db.grade.upsert({
       where: {
         studentId_subjectId_trimester_schoolYearId: {

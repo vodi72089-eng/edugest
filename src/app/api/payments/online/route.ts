@@ -13,7 +13,7 @@ import { randomBytes } from 'crypto'
 // ou validation caissier en mode TEST) solde le paiement.
 // Méthodes hébergées uniquement : PAS de VISA/MASTERCARD (redirect-only sans
 // intégration), PAS de MANUAL/CASH (voir /api/payments + vérification).
-const HOSTED_METHODS = ['ORANGE_MONEY', 'MPESA', 'AIRTEL_MONEY', 'FLUTTERWAVE', 'BICTORYS']
+const HOSTED_METHODS = ['MONEROO', 'ORANGE_MONEY', 'MPESA', 'AIRTEL_MONEY', 'FLUTTERWAVE', 'BICTORYS']
 
 export async function POST(request: NextRequest) {
   try {

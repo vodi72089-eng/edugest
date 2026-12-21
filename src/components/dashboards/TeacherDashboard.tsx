@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useEduGestStore, authFetch } from '@/lib/store'
 import { School, Users, PenTool, BookOpen, Trophy, TrendingDown } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { ACCENT, SUCCESS, WARNING, DANGER, INFO, GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE } from '@/lib/constants'
 import StatCard from './StatCard'
 
@@ -171,10 +172,10 @@ export default function TeacherDashboard() {
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
-        <StatCard label="Mes classes" value={String(classCount)} icon={<School size={16} />} color={ACCENT} onClick={() => setCurrentView('students')} />
-        <StatCard label="Élèves total" value={String(studentCount)} icon={<Users size={16} />} color={INFO} onClick={() => setCurrentView('students')} />
-        <StatCard label="Devoirs créés" value={String(homeworkCount)} icon={<PenTool size={16} />} color={WARNING} onClick={() => setCurrentView('homework')} />
-        <StatCard label="Matières" value={subjects.length > 0 ? subjects.join(', ') : '—'} icon={<BookOpen size={16} />} color={DANGER} onClick={() => setCurrentView('grades')} />
+        <StatCard label="Mes classes" value={String(classCount)} icon={<AnimatedIcon name='classes' size={26} />} color={ACCENT} onClick={() => setCurrentView('students')} />
+        <StatCard label="Élèves total" value={String(studentCount)} icon={<AnimatedIcon name='eleves' size={26} />} color={INFO} onClick={() => setCurrentView('students')} />
+        <StatCard label="Devoirs créés" value={String(homeworkCount)} icon={<AnimatedIcon name='devoirs' size={26} />} color={WARNING} onClick={() => setCurrentView('homework')} />
+        <StatCard label="Matières" value={subjects.length > 0 ? subjects.join(', ') : '—'} icon={<AnimatedIcon name='matieres' size={26} />} color={DANGER} onClick={() => setCurrentView('grades')} />
       </div>
 
       {/* Meilleures / pires classes — visible avec plusieurs classes */}

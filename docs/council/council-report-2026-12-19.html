@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Council — Kelasi 360 : vaut-elle son prix ?</title>
+<style>
+  :root {
+    --ink: #1a1d21; --muted: #5b6470; --line: #e3e7ec; --bg: #ffffff; --soft: #f6f8fa;
+    --accent: #2563eb; --good: #15803d; --warn: #b45309; --bad: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 40px 24px 64px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+  .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--muted); }
+  h1 { font-size: 26px; line-height: 1.3; margin: 8px 0 6px; }
+  .question { color: var(--muted); font-size: 15px; margin: 0; }
+  h2 { font-size: 19px; margin: 36px 0 12px; }
+  h3 { font-size: 16px; margin: 20px 0 8px; }
+  .verdict { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px;
+    background: var(--soft); padding: 20px 22px; margin: 8px 0 12px; }
+  .score { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .score .big { font-size: 40px; font-weight: 700; letter-spacing: -.02em; }
+  .score .sub { color: var(--muted); }
+  .pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12.5px;
+    border: 1px solid var(--line); background: #fff; color: var(--muted); }
+  .pill.good { color: var(--good); border-color: #cde8d5; background: #f2fbf5; }
+  .pill.warn { color: var(--warn); border-color: #f3e0c2; background: #fffaf1; }
+  .pill.bad { color: var(--bad); border-color: #f2d4d4; background: #fdf4f4; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fff; }
+  .card .name { font-weight: 600; font-size: 14px; }
+  .card .note { float: right; font-weight: 700; }
+  .card p { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+  .bars { margin: 10px 0; }
+  .bar { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13.5px; }
+  .bar .label { width: 120px; color: var(--muted); text-align: right; }
+  .bar .track { flex: 1; background: var(--soft); border-radius: 4px; height: 14px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); opacity: .75; }
+  .bar .val { width: 24px; font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; background: #fff; }
+  summary { cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: 14.5px; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸ "; color: var(--muted); }
+  details[open] summary::before { content: "▾ "; }
+  details .body { padding: 0 16px 16px; font-size: 14.5px; color: #333a42; }
+  details .body p { margin: 8px 0; }
+  blockquote { margin: 8px 0; padding: 8px 14px; border-left: 3px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 13px; }
+  code { background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="kicker">LLM Council · Kelasi 360 (EduGest) · 19 décembre 2026</div>
+    <h1>« Qu'est-ce qui manque à l'app pour qu'elle vaille vraiment son prix, et quelle note lui donner ? »</h1>
+    <p class="question">Vaut-elle les 100 à 1000 $/mois par école ? Contexte : SaaS de gestion scolaire multi-tenant pour l'Afrique francophone, build OK (174 routes), 0 erreur TS, revue indépendante du 26/11 : 6,5/10.</p>
+  </header>
+
+  <section class="verdict">
+    <div class="score">
+      <span class="big">6,5 / 10</span>
+      <span class="sub">note du conseil aujourd'hui · potentiel 8–8,5/10</span>
+      <span class="pill warn">100 $ : défendable</span>
+      <span class="pill warn">250–500 $ : à prouver</span>
+      <span class="pill bad">1000 $ : pas d'acheteur prouvé</span>
+    </div>
+    <p style="margin: 12px 0 0; font-size: 14.5px;">
+      Le manque n'est pas fonctionnel : la liste des modules est déjà très large. Ce qui manque, c'est
+      <strong>la preuve que l'app tient toute seule</strong> : tests e2e des parcours critiques, <strong>restauration de
+      sauvegarde testée</strong>, réconciliation des paiements Mobile Money, isolation multi-tenant prouvée,
+      onboarding autonome. Tant que cette preuve n'existe pas, l'app vaut environ son palier à 100 $, pas 500 $.
+    </p>
+  </section>
+
+  <h2>Positions des conseillers</h2>
+  <div class="grid">
+    <div class="card"><span class="note">6</span><div class="name">Le Contrarien</div><p>La promesse du prix n'est pas prouvée (bulletins, reçus, isolation). Freemium = piège support.</p></div>
+    <div class="card"><span class="note">7 · 5</span><div class="name">Premiers Principes</div><p>7/10 produit riche, 5/10 sur la justification du prix haut. Manque l'infrastructure de confiance.</p></div>
+    <div class="card"><span class="note">7</span><div class="name">L'Expansionniste</div><p>Sous-facturé (0,2 $/élève). Actif caché : parents sur WhatsApp. Potentiel 9.</p></div>
+    <div class="card"><span class="note">6</span><div class="name">L'Externe</div><p>Un directeur paie pour une promesse tenue au pire moment (fin de trimestre), pas pour 174 routes.</p></div>
+    <div class="card"><span class="note">7</span><div class="name">L'Exécutant</div><p>Restore prouvé → e2e du parcours payant → onboarding autonome → 1 lockfile → monolithe. 8,5 ensuite.</p></div>
+  </div>
+
+  <h2>Convergences mesurées</h2>
+  <div class="bars">
+    <div class="bar"><span class="label">Notes conseillers</span><span class="track"><span class="fill" style="width:65%"></span></span><span class="val">6,6</span></div>
+    <div class="bar"><span class="label">Tests + restore cités</span><span class="track"><span class="fill" style="width:80%"></span></span><span class="val">4/5</span></div>
+    <div class="bar"><span class="label">« B » = angle mort</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">5/5</span></div>
+  </div>
+  <p style="font-size: 13.5px; color: var(--muted); margin: 4px 0;">Les 5 notes individuelles (6, 6, 7, 7, 7) convergent avec la revue indépendante du 26/11 (6,5/10).</p>
+
+  <h2>Synthèse du président</h2>
+  <h3>Où le conseil est d'accord</h3>
+  <ul>
+    <li>Le manque est la <strong>preuve de fiabilité</strong> : e2e des parcours critiques, <strong>backup/restore testé</strong>, réconciliation Mobile Money, webhooks observables, isolation multi-tenant.</li>
+    <li><strong>100 $ se défend</strong> dès la fiabilité prouvée ; <strong>250–500 $ exige la preuve opérationnelle</strong> ; <strong>1000 $ n'a pas d'acheteur prouvé</strong> (corporate seul candidat).</li>
+    <li>Onboarding autonome, import/export des données, clause de sortie.</li>
+    <li>La dette technique (monolithe <code>page.tsx</code> ~10 500 lignes, 3 lockfiles, 75 erreurs hooks) est un <strong>coût commercial</strong>, pas esthétique.</li>
+  </ul>
+  <h3>Là où le conseil se divise</h3>
+  <ul>
+    <li><strong>Fiabilité d'abord</strong> (4 conseillers) <strong>contre Expansion d'abord</strong> (Expansionniste : réseau parents/WhatsApp). Résolution : la fiabilité est la condition du pari, pas son concurrent.</li>
+    <li><strong>Prix trop bas ou trop haut ?</strong> 0,2 $/élève est presque donné ; mais 250 $ pour une promesse non prouvée est trop cher. Le problème n'est pas le prix, c'est la preuve.</li>
+    <li><strong>L'Externe</strong> : 5/5 relecteurs la jugent la plus faible (généralités, pas de hiérarchie).</li>
+  </ul>
+  <h3>Angles morts attrapés par la revue croisée</h3>
+  <ul>
+    <li><strong>Économie unitaire</strong> jamais calculée : support, commissions Mobile Money, frais WhatsApp Business, agent IA, face à 100 $/mois.</li>
+    <li><strong>Le 1000 $ vit dans le corporate</strong> (consolidation multi-écoles) : personne ne l'a détaillé.</li>
+    <li><strong>Saisonnalité et trésorerie</strong> : les écoles paient à la rentrée, souvent en CDF ; qui paie en juillet-août ?</li>
+    <li><strong>Qui encaisse l'abonnement lui-même</strong> (devise, Mobile Money business, impayés).</li>
+    <li><strong>Sécurité du compte parent QR</strong> (jeton partagé, données de mineurs).</li>
+    <li><strong>Aucune preuve de consentement à payer</strong> : pas de pilote payant, pas de churn observé.</li>
+  </ul>
+  <h3>La recommandation</h3>
+  <p style="font-size: 14.5px;">Ne pas ajouter de fonctionnalités. Prouver d'abord, vendre ensuite : <strong>100 $</strong> dès tests + restore + réconciliation ; <strong>250–500 $</strong> après un cycle scolaire prouvé, onboarding autonome et métriques de recouvrement ; <strong>1000 $</strong> uniquement en corporate avec besoin de consolidation démontré.</p>
+
+  <section class="verdict" style="border-left-color: var(--good);">
+    <strong>La seule chose à faire en premier :</strong>
+    un vrai exercice de restauration de la base multi-tenant (backup → restore complet), avec RPO/RTO documentés.
+  </section>
+
+  <h2>Avis complets des conseillers</h2>
+
+  <details><summary>Le Contrarien</summary><div class="body">
+    <p>Le défaut fatal probable n'est pas dans les fonctionnalités : il est dans la promesse implicite du prix. Une école qui paie 250 $/mois n'achète pas 174 routes ; elle achète la certitude que le bulletin de fin d'année sera juste, que le reçu M-Pesa correspondra au paiement, et que personne ne verra les notes d'une autre école. Or la preuve de cette certitude n'existe pas encore.</p>
+    <p>Il manque, par gravité : une suite e2e automatisée sur les parcours critiques (notes → bulletin → paiement → reçu → notification) ; une réconciliation de paiements et des webhooks observables ; une résilience réelle en contexte RDC (coupures réseau, offline, retries WhatsApp, sauvegardes et restauration testées) ; des preuves de conformité sur les données de mineurs ; une architecture découpée et un lint propre. Le freemium 0 $ est un piège.</p>
+    <blockquote>Note : 6/10 aujourd'hui, 8,5 possible. Je paierais 100 $, pas 500 $, et j'exigerais une clause de sortie avec export complet.</blockquote>
+  </div></details>
+
+  <details><summary>Le Penseur Premiers Principes</summary><div class="body">
+    <p>Qu'est-ce qu'une école de Kinshasa achète à 100–1000 $/mois ? Pas des modules : que l'argent des frais soit encaissé et tracé sans fuite, que les données ne disparaissent jamais, et que le personnel gagne des heures. Ce qu'elle paie, c'est le remplacement de la partie risquée de son système papier/Excel/comptable.</p>
+    <p>Donc ce qui manque n'est pas médical, bibliothèque ou convocations — c'est l'infrastructure de confiance : sauvegarde/restauration testée et affichée ; connectivité instable gérée ; boucle paiement complète (rapprochement, reçu, relances, litiges) ; onboarding et import des données existantes ; support réactif en français avec SLA visible.</p>
+    <blockquote>Note : 7/10 comme produit riche, 5/10 comme produit qui justifie son prix haut aujourd'hui. Le prix est défendable à 100 $ dès la fiabilité prouvée ; 250–500 $ exige la preuve opérationnelle.</blockquote>
+  </div></details>
+
+  <details><summary>L'Expansionniste</summary><div class="body">
+    <p>À 100 $/mois pour 500 élèves, vous vendez 0,2 $ par élève et par mois : un cahier de notes coûte plus cher. Votre meilleur actif : le compte parent via QR et le canal WhatsApp. En RDC, le payeur c'est le parent, et le parent vit sur WhatsApp. Personne ne lui donne aujourd'hui la note, l'absence et le reçu dans une seule conversation. C'est l'expansion cachée : passer d'un logiciel vendu à l'école à un réseau de parents, puis vendre la collecte des frais, la santé scolaire, les fournitures.</p>
+    <p>Pour justifier 250 à 500 $ : portail parent mobile-first démontrable en 5 minutes ; mode hors-ligne réel ; exports conformes au ministère ; segmentation nette des paliers ; métriques visibles (recouvrement, temps de saisie).</p>
+    <blockquote>Note : 7/10. Potentiel 9 si le pari parent + WhatsApp est exécuté avant un concurrent local.</blockquote>
+  </div></details>
+
+  <details><summary>L'Externe</summary><div class="body">
+    <p>Sans aucun contexte, je vois ce qu'un directeur de Kinshasa verrait : la liste des modules est déjà longue ; ce qui manque n'est probablement pas une fonctionnalité de plus. Il paie pour une promesse tenue trois fois : le bulletin sort à la fin du trimestre, le reçu Mobile Money correspond à l'encaissé, et une contestation de note obtient une réponse.</p>
+    <p>Or : pas de suite de tests produit visible, QA manuelle, page monolithique. Traduit : personne ne sait si 200 bulletins sortiront un vendredi de fin de trimestre. Manquent aussi : mise en route autonome, français simple partout, tolérance à la connexion instable, reprise des données, différence claire entre paliers.</p>
+    <blockquote>Note : 6/10. La valeur perçue se gagne sur un cycle scolaire complet, pas sur 174 routes.</blockquote>
+  </div></details>
+
+  <details><summary>L'Exécutant</summary><div class="body">
+    <p>Le vrai manque n'est pas une fonctionnalité, c'est la preuve que ça tient tout seul. À 100 $/mois pour 500 élèves le tarif est presque donné si ça marche ; à 1000 $/mois on achète de la fiabilité, du support et du multi-écoles, pas des écrans.</p>
+    <p>Par retour sur effort : 1) Restaurer une sauvegarde (une école qui perd ses notes ferme la plateforme pour tout le monde) ; 2) Un test e2e du parcours qui encaisse (inscription → paiement → reçu → bulletin → QR parent, Playwright, 5 scénarios) ; 3) Onboarding autonome (50 premiers élèves + premier bulletin sans toi au téléphone) ; 4) Trois lockfiles → un ; 5) Extraire un module du monolithe par semaine, tests d'abord.</p>
+    <blockquote>Note : 7/10 aujourd'hui, 8,5/10 dès que le restore est prouvé, les parcours payants testés et l'onboarding autonome.</blockquote>
+  </div></details>
+
+  <h2>Revue croisée (5 relecteurs, réponses anonymisées)</h2>
+
+  <details><summary>Relecteur 1</summary><div class="body">
+    <p>1. Plus forte : <strong>E</strong> (recadre l'achat réel, sépare honnêtement 7/10 produit et 5/10 au tarif affiché). D suit de près, plus concrète mais étroite.</p>
+    <p>2. Angle mort : <strong>B</strong> (déclare n'avoir aucun contexte alors que tout était fourni ; généralités ; 6/10 = impression).</p>
+    <p>3. Raté par tous : <strong>l'économie unitaire</strong> (marge, support, commissions Mobile Money, frais WhatsApp à 100 $/mois) ; le ROI chiffré ; une tarification par élève ou annuelle alignée sur le cycle scolaire.</p>
+  </div></details>
+
+  <details><summary>Relecteur 2</summary><div class="body">
+    <p>1. Plus forte : <strong>D</strong> (classée par retour sur effort, sépare vendre et maintenir). C est la plus complète mais D est la plus exécutable.</p>
+    <p>2. Angle mort : <strong>B</strong> (posture persona sans priorité, ni chiffre, ni multi-tenant, ni mineurs, ni paliers hauts ; son intuition fin-de-trimestre inexploitée).</p>
+    <p>3. Raté : économie unitaire ; <strong>segment corporate</strong> où vit le 1000 $ ; aucune preuve côté client (churn, renouvellement, pilote) avant de fixer le prix.</p>
+  </div></details>
+
+  <details><summary>Relecteur 3</summary><div class="body">
+    <p>1. Plus forte : <strong>C</strong> (relie le prix à la promesse vendue, s'appuie sur l'état vérifié, tranche, identifie le piège freemium).</p>
+    <p>2. Angle mort : <strong>B</strong> (raisonne en « probablement », constats invérifiables, pas de verdict par palier).</p>
+    <p>3. Raté : test réel du <strong>consentement à payer</strong> (pilote payant, palier testé sur 2-3 écoles) ; comparaison au concurrent réel ; corporate ; le float Mobile Money sans question réglementaire.</p>
+  </div></details>
+
+  <details><summary>Relecteur 4</summary><div class="body">
+    <p>1. Plus forte : <strong>C</strong> (chaque manque relié à un bug qui coûte plus qu'un abonnement annuel ; position assumée).</p>
+    <p>2. Angle mort : <strong>A</strong> (pari réseau parents non prouvé ; la fiabilité est la condition du pari).</p>
+    <p>3. Raté : <strong>saisonnalité et trésorerie</strong> de l'école (qui paie en juillet-août ?) ; sécurité du compte parent QR ; qui encaisse l'abonnement (USD/CDF, Mobile Money business, impayés) ; contenu réel des paliers.</p>
+  </div></details>
+
+  <details><summary>Relecteur 5</summary><div class="body">
+    <p>1. Plus forte : <strong>E</strong> (recadre l'achat, sépare justement qualité du produit et capacité à justifier son prix, relie dette technique et coût commercial).</p>
+    <p>2. Angle mort : <strong>B</strong> (posture d'ignorance, généralités, pas de chemin vers plus de 6/10). A seconde plus faible, note surévaluée.</p>
+    <p>3. Raté : volonté de payer et marge non testées ; saisonnalité ; absence de vrai acheteur à 1000 $ ; n'osent pas proposer tarif par élève ou pilote payant. Quatre sur cinq convergent sur tests + sauvegarde : c'est un verdict.</p>
+  </div></details>
+
+  <footer>
+    Généré par LLM Council le 2026-12-19 · Kelasi 360 (EduGest) · Conseil de 5 conseillers + 5 relecteurs anonymisés + synthèse du président.
+    Question originale : « llm council marche ? je veux que tu puisse voir se qu'il manque a l'app pourqu'elle valle vraiment le prix et une note ».
+  </footer>
+</main>
+</body>
+</html>

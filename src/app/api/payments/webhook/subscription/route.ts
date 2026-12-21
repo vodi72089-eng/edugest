@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { notify } from '@/lib/notify';
 import { SUBSCRIPTION_PRICES } from '@/lib/subscription';
 import { convertCurrency } from '@/lib/exchange-rate-server';
+import { ledgerAccounts } from '@/lib/ledger-core';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 
@@ -133,6 +134,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Grand livre : revenu d'abonnement de la plateforme (aucun fonds d'autrui).
+    const ledgerAmount = transaction.convertedAmount != null && Number.isFinite(Number(transaction.convertedAmount))
+      ? Number(transaction.convertedAmount)
+      : Number(transaction.amount);
+    const ledgerCurrency = (transaction.baseCurrency || transaction.currency || 'USD').toUpperCase();
+
     await db.$transaction([
       db.subscriptionRequest.update({
         where: { id: subRequest.id },
@@ -140,6 +147,22 @@ export async function POST(request: NextRequest) {
           status: 'PAID',
           paymentRef: transaction.gatewayTransactionId || transaction.id,
         },
+      }),
+      db.ledgerEntry.createMany({
+        data: [
+          {
+            groupKey: `subscription:${transaction.id}`, lineNo: 1,
+            schoolId: null, account: ledgerAccounts.gatewayClearing(transaction.gatewayType, ledgerCurrency),
+            direction: 'DEBIT', amount: ledgerAmount, currency: ledgerCurrency,
+            memo: `Abonnement ${subRequest.requestedTier}`, createdBy: 'webhook:subscription',
+          },
+          {
+            groupKey: `subscription:${transaction.id}`, lineNo: 2,
+            schoolId: null, account: ledgerAccounts.platformRevenue(),
+            direction: 'CREDIT', amount: ledgerAmount, currency: ledgerCurrency,
+            memo: `Abonnement ${subRequest.requestedTier}`, createdBy: 'webhook:subscription',
+          },
+        ],
       }),
       db.auditLog.create({
         data: {

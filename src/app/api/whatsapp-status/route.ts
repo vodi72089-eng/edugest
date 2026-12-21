@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const data = await waFetch('/status');
     return NextResponse.json({ data });
   } catch {
-    return NextResponse.json({ data: { status: 'disconnected', qr: null, connectedPhone: null, pairingCode: null, server: 'natsu-baileys-v10' } });
+    return NextResponse.json({ data: { status: 'disconnected', qr: null, connectedPhone: null, pairingCode: null, server: 'baileys' } });
   }
 }
 

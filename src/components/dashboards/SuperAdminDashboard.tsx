@@ -7,6 +7,7 @@ import {
   CreditCard, Megaphone, Filter, Building2, GraduationCap, DollarSign, Ban,
   LayoutDashboard, TrendingUp, Award, Shield
 } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts'
 import { ACCENT, SUCCESS, WARNING, DANGER, INFO, GOLD, GOLD_SOFT, TEXT_PRIMARY, TEXT_MUTED_LUXE, SUCCESS_SOFT, SUBSCRIPTION_TIERS, IVORY, SUBSCRIPTION_DATA } from '@/lib/constants'
 import { formatNumber, formatCurrency, getInitials, formatDate, getSubscriptionLabel, getStatusPill } from '@/lib/helpers'
@@ -84,10 +85,10 @@ export default function SuperAdminDashboard() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
-          <StatCard label="Total élèves" value={formatNumber(totalStudents)} icon={<Users size={16} />} color={ACCENT} onClick={() => setCurrentView('students')} />
-          <StatCard label="Classes actives" value={String(totalClasses)} icon={<School size={16} />} color={INFO} onClick={() => setCurrentView('classes')} />
-          <StatCard label="Avertissements" value={String(disciplineStats?.greylist || 0)} icon={<AlertTriangle size={16} />} color={WARNING} onClick={() => setCurrentView('discipline')} />
-          <StatCard label="Impayés" value={String(paymentStats?.overdue || 0)} icon={<Clock size={16} />} color={DANGER} onClick={() => setCurrentView('payments')} />
+          <StatCard label="Total élèves" value={formatNumber(totalStudents)} icon={<AnimatedIcon name='eleves' size={26} />} color={ACCENT} onClick={() => setCurrentView('students')} />
+          <StatCard label="Classes actives" value={String(totalClasses)} icon={<AnimatedIcon name='classes' size={26} />} color={INFO} onClick={() => setCurrentView('classes')} />
+          <StatCard label="Avertissements" value={String(disciplineStats?.greylist || 0)} icon={<AnimatedIcon name='notifications' size={26} />} color={WARNING} onClick={() => setCurrentView('discipline')} />
+          <StatCard label="Impayés" value={String(paymentStats?.overdue || 0)} icon={<AnimatedIcon name='echeances' size={26} />} color={DANGER} onClick={() => setCurrentView('payments')} />
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-6 mb-6">
@@ -170,10 +171,10 @@ export default function SuperAdminDashboard() {
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
-        <StatCard label="Écoles actives" value={formatNumber(ov?.totalSchools || 0)} icon={<Building2 size={16} />} color={ACCENT} />
-        <StatCard label="Élèves inscrits" value={formatNumber(ov?.totalStudents || 0)} icon={<GraduationCap size={16} />} color={SUCCESS} />
-        <StatCard label="Revenus totaux" value={formatCurrency(ov?.totalRevenue || 0)} icon={<DollarSign size={16} />} color={WARNING} />
-        <StatCard label="Dettes totales" value={formatCurrency(ov?.totalDebt || 0)} delta={`${ov?.overdue.count || 0} impayés`} icon={<AlertTriangle size={16} />} color={DANGER} />
+        <StatCard label="Écoles actives" value={formatNumber(ov?.totalSchools || 0)} icon={<AnimatedIcon name='ecoles' size={26} />} color={ACCENT} />
+        <StatCard label="Élèves inscrits" value={formatNumber(ov?.totalStudents || 0)} icon={<AnimatedIcon name='eleves' size={26} />} color={SUCCESS} />
+        <StatCard label="Revenus totaux" value={formatCurrency(ov?.totalRevenue || 0)} icon={<AnimatedIcon name='recettes' size={26} />} color={WARNING} />
+        <StatCard label="Dettes totales" value={formatCurrency(ov?.totalDebt || 0)} delta={`${ov?.overdue.count || 0} impayés`} icon={<AnimatedIcon name='depenses' size={26} />} color={DANGER} />
       </div>
 
       {/* Tab Navigation */}

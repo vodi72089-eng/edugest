@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Moneroo">
+  <rect width="48" height="48" rx="12" fill="#0F4C81"/>
+  <path d="M12 34V16l6 7 6-7 6 7 6-7v18" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="36" cy="34" r="3" fill="#F5B301"/>
+</svg>

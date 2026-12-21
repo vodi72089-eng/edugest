@@ -36,7 +36,14 @@ const nextConfig: NextConfig = {
       "./.sessions/**",
       "./upload/**",
       "./download/**",
+      "./rust/target/**",
     ],
+  },
+  // Le serveur charge le moteur de permissions Rust depuis native/permissions
+  // (addon .node et/ou WASM) via require dynamique : sans cette inclusion
+  // explicite, le standalone ne les embarque pas → MODULE_NOT_FOUND.
+  outputFileTracingIncludes: {
+    "*": ["./native/permissions/**"],
   },
   /* config options here */
   typescript: {

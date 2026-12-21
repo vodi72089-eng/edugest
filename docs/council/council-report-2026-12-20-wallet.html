@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conseil LLM · Wallet à deux niveaux · 2026-12-20</title>
+<style>
+  :root { --ink:#1c2430; --muted:#5b6878; --line:#e3e7ee; --bg:#f7f8fa; --accent:#2563eb;
+          --agree:#0f766e; --clash:#b45309; --blind:#7c3aed; --rec:#1d4ed8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         line-height:1.55; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 40px 20px 80px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 32px; }
+  .kicker { text-transform: uppercase; letter-spacing:.12em; font-size:12px; color:var(--muted); }
+  h1 { font-size: 28px; margin: .25em 0 .4em; line-height:1.25; }
+  .q { background:#fff; border:1px solid var(--line); border-left:4px solid var(--accent);
+       padding:16px 18px; border-radius:8px; color:var(--ink); font-size:15px; }
+  .q p { margin:.5em 0; }
+  h2 { font-size: 19px; margin: 36px 0 12px; }
+  .verdict { background:#fff; border:1px solid var(--line); border-radius:12px; padding: 8px 22px 18px; }
+  .verdict h3 { font-size:16px; margin: 18px 0 6px; }
+  .verdict h3.agree { color:var(--agree); }
+  .verdict h3.clash { color:var(--clash); }
+  .verdict h3.blind { color:var(--blind); }
+  .verdict h3.rec { color:var(--rec); }
+  .verdict h3.first { color:#be123c; }
+  .verdict ul { margin: 6px 0 0; padding-left: 22px; }
+  .verdict li { margin: 6px 0; }
+  .callout { background:#fdf2f8; border:1px solid #fbcfe8; border-radius:8px; padding:12px 16px; font-weight:600; }
+  .positions { width:100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 14px; }
+  .positions th, .positions td { text-align:left; padding: 8px 10px; border-bottom:1px solid var(--line); vertical-align: top; }
+  .positions th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .no { background:#fee2e2; color:#991b1b; } .yes { background:#dcfce7; color:#166534; }
+  .cond { background:#fef3c7; color:#92400e; }
+  details { background:#fff; border:1px solid var(--line); border-radius:10px; margin:10px 0; }
+  details > summary { cursor:pointer; padding: 12px 16px; font-weight:600; list-style:none; }
+  details > summary::-webkit-details-marker { display:none; }
+  details > summary::before { content:"▸"; color:var(--muted); margin-right:8px; display:inline-block; }
+  details[open] > summary::before { content:"▾"; }
+  details .body { padding: 0 18px 16px; font-size:14px; color:#2c3847; }
+  details .body p { margin: .6em 0; }
+  .reviewers { color:var(--muted); font-size: 12px; }
+  footer { margin-top: 40px; padding-top: 16px; border-top:1px solid var(--line); color:var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">LLM Council · Kelasi 360 · 20 décembre 2026</div>
+  <h1>Wallet à deux niveaux : l'admin plateforme, les écoles, et les parents</h1>
+  <div class="q">
+    <p><strong>La proposition :</strong> (1) l'administrateur principal de la plateforme définit son portefeuille ; les administrateurs d'écoles y paient leurs abonnements. (2) chaque admin d'école définit son portefeuille d'école ; les parents y déposent de l'argent pour les frais scolaires.</p>
+    <p><strong>La question :</strong> est-ce une bonne initiative ? Quels risques ? Quelle meilleure idée ?</p>
+  </div>
+</header>
+
+<h2>Verdict du président</h2>
+<div class="verdict">
+  <h3 class="rec">La recommandation</h3>
+  <div class="callout">Non au wallet tel que proposé. Oui à un grand livre de paiements sans garde de fonds.</div>
+  <ul>
+    <li><strong>Niveau 1 (portefeuille plateforme) : supprimé.</strong> Ce n'est pas un wallet, c'est un abonnement : checkout hébergé Moneroo + renouvellement + facture, aucun solde.</li>
+    <li><strong>Niveau 2 (wallet école) : supprimé comme coffre, conservé comme registre.</strong> Chaque école reçoit sur son propre compte marchand / virtual account chez le PSP agréé ; Kelasi n'enregistre que « dû / payé / alloué à l'école X, élève Y ». Zéro custodie, zéro agrément.</li>
+    <li><strong>Si le prépaiement est un vrai besoin</strong> (à valider auprès d'écoles avant tout code) : virtual accounts par école, fonds jamais au bilan de Kelasi.</li>
+    <li><strong>Pattern technique imposé :</strong> double écriture append-only, idempotence sur les webhooks signés, solde calculé, réconciliation quotidienne.</li>
+    <li><strong>Écartés :</strong> flottant, avance de trésorerie aux écoles (crédit régulé), take-rate sur fonds détenus, mutualisation des fonds d'écoles.</li>
+  </ul>
+
+  <h3 class="first">La seule chose à faire en premier</h3>
+  <p>En une journée, par écrit : demander à Moneroo <em>« proposez-vous un sous-compte / virtual account par école avec split de règlement et fichier de rapprochement, les fonds ne touchant jamais le compte de Kelasi ? »</em>, confirmé par un avis juridique local par juridiction. Aucune ligne de code de wallet avant la réponse.</p>
+
+  <h3 class="agree">Sur quoi le Conseil s'accorde</h3>
+  <ul>
+    <li>4 conseillers sur 5 disent non au wallet custodial : détenir de la valeur = émission de monnaie électronique (agrément, KYC, AML, fonds de garantie).</li>
+    <li>Le niveau 1 n'est pas un wallet, c'est une facture.</li>
+    <li>Le niveau 2 est le vrai péril : dépôt des parents = e-money, et le corridor diaspora frôle le transfert de fonds.</li>
+    <li>Un bug multi-tenant avec de l'argent = insolvabilité, pas simple incident RGPD.</li>
+    <li>Grand livre, pas coffre : double écriture append-only, idempotence, solde calculé, réconciliation.</li>
+    <li>Ne rien stocker avant d'avoir prouvé restore + e2e payant + réconciliation (verdict du 19/12, 6,5/10).</li>
+  </ul>
+
+  <h3 class="clash">Là où le Conseil s'affronte</h3>
+  <ul>
+    <li><strong>Expansionniste contre les autres :</strong> « foncez, take-rate sur les flux, flottant, diaspora » contre « c'est précisément la custodie interdite ; l'avance est du crédit régulé ». L'upside est réel mais conditionné à une licence que personne n'a.</li>
+    <li><strong>Exécutant contre Contrarien :</strong> la porte binaire (« split par école chez Moneroo, oui ou non ? ») contre « détenir pour autrui est fatal par principe ». Synthèse : grand livre oui, solde détenu non.</li>
+  </ul>
+
+  <h3 class="blind">Angles morts attrapés par la revue</h3>
+  <ul>
+    <li>Le <strong>sens inverse de l'argent</strong> : remboursements, chargebacks, litiges, pertes, rapprochement avec les fichiers de règlement.</li>
+    <li>Qui est <strong>marchand de référence</strong> et à qui appartient légalement l'argent.</li>
+    <li><strong>Cartographie juridique</strong> : RDC = BCC, XOF = BCEAO, XAF = BEAC ; licence Moneroo pays par pays.</li>
+    <li><strong>Seuil de preuve flou</strong> : e2e 20/20 ≠ restore prouvé ≠ réconciliation payante.</li>
+    <li><strong>Besoin non validé</strong> : le parent veut payer et un reçu, pas un « wallet ».</li>
+    <li><strong>Cutover</strong> : double exécution, rejeu des webhooks, rollback.</li>
+  </ul>
+</div>
+
+<h2>Positions des cinq conseillers</h2>
+<table class="positions">
+  <thead><tr><th>Conseiller</th><th>Position</th><th>Argument central</th></tr></thead>
+  <tbody>
+    <tr><td>Contrarien</td><td><span class="pill no">Non</span></td><td>Changement de nature juridique (e-money, AML) ; commingling pénal ; wallet non idempotent = double-crédit.</td></tr>
+    <tr><td>Premiers Principes</td><td><span class="pill no">Non</span></td><td>La question n'est pas « wallet » mais « faut-il custodier ? » : non. Demandes de paiement, pas portefeuilles.</td></tr>
+    <tr><td>Expansionniste</td><td><span class="pill yes">Oui</span></td><td>Take-rate sur les flux, flottant, diaspora via WhatsApp : passer d'un ARPU plafonné à une économie de rails.</td></tr>
+    <tr><td>Externe</td><td><span class="pill no">Non</span></td><td>Le parent veut payer et un reçu ; stocker son argent = lui demander de croire à votre solvabilité.</td></tr>
+    <tr><td>Exécutant</td><td><span class="pill cond">Oui, si</span></td><td>Ledger pas coffre ; un jour pour tester le split/sous-comptes Moneroo ; sinon arrêt ; repli 2–3 jours.</td></tr>
+  </tbody>
+</table>
+
+<h2>Conseillers en détail</h2>
+
+<details><summary>Contrarien</summary><div class="body">
+<p>Le défaut fatal : ce « wallet » n'est pas une fonctionnalité, c'est un changement de nature juridique. Dès que Kelasi détient de la valeur pour le compte d'écoles et de parents, Kelasi devient émetteur de monnaie électronique / prestataire de paiement (licence, capital, KYC, AML). Le niveau 2 est pire : collecter l'argent des parents = transfert de fonds, et mutualiser les fonds des écoles = commingling pénalement répréhensible.</p>
+<p>Deuxième défaut : le parcours payant, le restore et la réconciliation ne sont pas encore prouvés (6,5/10) et vous voulez déjà stocker de la valeur. Un bug de scoping multi-tenant avec de l'argent = insolvabilité et plainte ; des webhooks non idempotents = double-crédit et la confiance meurt.</p>
+<p>Troisième défaut : vous migrez vers Moneroo ; le wallet duplique son travail (KYC, AML, litiges, chargebacks) pour zéro avantage.</p>
+<p><strong>Alternatives :</strong> ne jamais détenir l'argent (compte marchand par école, checkout direct, statut « payé ») ; abonnements = factures + renouvellement ; solde indispensable → partenaire e-money licencié + ledger append-only rapproché ; surtout, prouver restore + e2e + réconciliation d'abord.</p>
+</div></details>
+
+<details><summary>Penseur Premiers Principes</summary><div class="body">
+<p>On ne vous demande pas de construire un wallet : on vous demande de déplacer de l'argent entre des parties. La vraie question : avez-vous besoin de custodier des fonds ? Stocker de la valeur crée un passif et fait de vous un émetteur de monnaie électronique. Une SaaS scolaire n'est pas un établissement de paiement.</p>
+<p>Le niveau 1 n'est pas un wallet : payer un abonnement, c'est une facture. Coupez le solde. Le niveau 2 est le vrai piège : un solde en base n'est pas de l'argent ; si vous mutualisez et suivez les soldes par tenant, un bug de concurrence = insolvabilité. La ségrégation multi-tenant ne se code pas dans l'API, elle se délègue à un tiers régulé.</p>
+<p><strong>Alternative :</strong> des demandes de paiement. Payeur → Moneroo → compte marchand, grand livre attribuant chaque flux à une école : zéro float, zéro custodie, zéro licence. La réconciliation devient le produit.</p>
+</div></details>
+
+<details><summary>Expansionniste</summary><div class="body">
+<p>Oui — c'est la sortie du plafond de revenus : d'un ARPU fixe (100–1000 $/mois) à un take-rate sur les flux (1,5 % de 200 k$/an par école = 3 k$/an, croissant avec les effectifs).</p>
+<p>Trois occasions que personne ne voit : le <strong>flottant</strong> (pics de rentrée vs dépenses annuelles → avance de trésorerie aux écoles) ; la <strong>rémittance diaspora</strong> via l'agent WhatsApp déjà déployé (rail éducatif transfrontalier XOF/CDF) ; l'<strong>effet réseau défensif</strong> (conversation → règlement, sans app). Et les données de flux : scoring, partenariats banques/microfinance.</p>
+<p>Mon avis : foncez, mais encapsulez le wallet dans un service isolé à ségrégation stricte. La position vaut plus que l'implémentation.</p>
+<p class="reviewers">Revue croisée : jugée par 5 relecteurs comme le plus gros angle mort (risque réglementaire balayé, chiffres non sourcés, avance = crédit non agréé).</p>
+</div></details>
+
+<details><summary>Externe</summary><div class="body">
+<p>Un parent ne veut pas d'un « wallet » : il veut payer et recevoir un reçu. Stocker son argent, c'est lui demander de faire confiance à votre solvabilité. Si l'école ferme ou si Moneroo gèle un compte, son argent est bloqué chez vous. Le directeur, lui, demandera : où est mon argent, puis-je le retirer, qui est responsable s'il disparaît ?</p>
+<p>Deux niveaux de portefeuilles = institution de paiement de fait (conservation, KYC, AML, agrément), ce qui ne se décrète pas en code. Au moment où le conseil précédent disait : pas plus de fonctionnalités, d'abord la fiabilité.</p>
+<p><strong>Alternative :</strong> ne stockez rien. Checkout hébergé vers le compte propre de l'école ; le wallet devient un registre de ce qui est dû, pas un coffre. Testez d'abord un virement bout en bout et une réconciliation juste.</p>
+</div></details>
+
+<details><summary>Exécutant</summary><div class="body">
+<p>Faisable techniquement, mais le risque est la garde de fonds, pas le code (licence, PCI, trésorerie, réconciliation : des mois de conformité). Décision de lundi : <strong>ledger comptable, pas coffre</strong> ; l'argent ne touche jamais votre compte, Moneroo encaisse et règle.</p>
+<p>Un seul point à vérifier d'abord : l'agrégateur supporte-t-il sous-comptes/marchands par école et split de règlement ? Si oui, ~2–3 semaines (Prisma double écriture append-only + idempotence, solde calculé, référence school_id + student_id, e2e 20/20 étendu) ; si non, arrêtez.</p>
+<p>Alternative 2–3 jours : pas de wallet ; lien de paiement par école et « solde » calculé depuis les factures payées, en réutilisant le rapprochement Mobile Money. Et rappelez le 19/12 : restore, e2e payant, réconciliation avant tout risque supplémentaire.</p>
+</div></details>
+
+<footer>Conseil LLM · 20 décembre 2026 · 5 conseillers, 5 relectures croisées · Transcript complet : <code>docs/council/council-transcript-2026-12-20-wallet.md</code></footer>
+</div>
+</body>
+</html>

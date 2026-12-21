@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { savePdfBlob, savePdfUrl, toastPdfSaved } from '@/lib/desktop-files'
 import SearchAutocomplete, { AutocompleteItem } from './SearchAutocomplete'
 import AppSelect from '@/components/ui/AppSelect'
+import ReconciliationPanel from './ReconciliationPanel'
 import { SUPPORTED_CURRENCIES } from '@/lib/exchange-rate'
 import { useFeatureAccess } from '@/hooks/useFeatureAccess'
 import { useRouter } from 'next/navigation'
@@ -50,6 +51,7 @@ export default function PaymentsView() {
   const router = useRouter()
   // Nom du PDF d'aperçu (avec les autres hooks : avant le `return null` du verrouillage d'accès)
   const [pdfName, setPdfName] = useState('recu.pdf')
+  const [showReconcile, setShowReconcile] = useState(false)
 
   useEffect(() => {
     if (!hasAccess) {
@@ -371,7 +373,19 @@ export default function PaymentsView() {
       <div className="flex items-center gap-3 mb-6">
         <div className="w-1 h-8 rounded-full" style={{ background: GOLD }} />
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tighter edu-heading-display" style={{ color: TEXT_PRIMARY }}>Paiements</h1>
+        {userRole !== 'PARENT' && (
+          <button
+            type="button"
+            onClick={() => setShowReconcile(true)}
+            className="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition hover:bg-[oklch(97%_0.005_175)]"
+            style={{ borderColor: 'oklch(90% 0.01 175)', color: TEXT_PRIMARY }}
+          >
+            <ArrowRightLeft size={14} /> Rapprochement
+          </button>
+        )}
       </div>
+
+      {showReconcile && <ReconciliationPanel schoolId={activeSchoolId} onClose={() => setShowReconcile(false)} />}
 
       {userRole !== 'PARENT' && (
       <div className="bg-white border border-[oklch(90%_0.01_175)] rounded-2xl p-6 mb-6 shadow-sm" style={{ borderLeft: `4px solid ${GOLD}` }}>

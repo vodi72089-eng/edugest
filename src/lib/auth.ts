@@ -2,6 +2,7 @@ import { db } from './db';
 import { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { normalizeClientIp } from './geo';
+import { permissionsEngine } from './permissions/engine';
 
 // ─── Session store (DB — Node + Cloudflare Workers) ────────────────────────
 // Session shape (v2 — supports connected-devices feature):
@@ -387,274 +388,23 @@ export function directionRolesForSection(section: string | null | undefined): st
 }
 
 // ─── Permission-based auth ─────────────────────────────────────────────────
-// Rôles autorisés à configurer la grille tarifaire (frais scolaires) : la
-// permission 'school-fees:manage' leur est attribuée de façon dérivée dans
-// getEffectivePermissions (elle n'apparaît donc pas dans ROLE_PERMISSIONS).
-export const SCHOOL_FEES_ROLES = [
-  'SCHOOL_ADMIN', 'ADMIN_FREEMIUM', 'DIRECTION',
-  'DIRECTION_MATERNELLE', 'DIRECTION_PRIMAIRE', 'DIRECTION_SECONDAIRE',
-  'SECRETARY',
-]
+// La logique de permissions (matrice des rôles, restrictions de forfait,
+// bonus FREEMIUM des DIRECTION_*, permission dérivée school-fees:manage) vit
+// désormais dans le moteur Rust partagé : rust/permissions-core, chargé via
+// src/lib/permissions/engine.ts (addon natif sur Node, WASM ailleurs).
+// ROLE_PERMISSIONS reste exporté pour les consommateurs existants.
+export const ROLE_PERMISSIONS: Record<string, string[]> = Object.fromEntries(
+  permissionsEngine.knownRoles().map((role) => [role, permissionsEngine.rolePermissions(role)])
+);
 
-export const ROLE_PERMISSIONS: Record<string, string[]> = {
-  SUPER_ADMIN_GLOBAL: ['*'],
-  DIRECTION: [
-    'users:read', 'users:create', 'users:update',
-    'students:read', 'students:create', 'students:update',
-    'payments:read', 'payments:create',
-    'grades:read', 'grades:create', 'grades:update',
-    'classes:read', 'classes:create', 'classes:update',
-    'subjects:read', 'subjects:create',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'communications:read', 'communications:create',
-    'homework:read', 'homework:create',
-    'stats:read', 'profile:read', 'profile:update',
-    'schools:read',
-    'payment-gateways:manage', 'currency:manage', 'transactions:read',
-    'notifications:read',
-  ],
-  SECRETARY: [
-    'school:read',
-    'users:read', 'users:create', 'users:update',
-    'students:read', 'students:create', 'students:update', 'students:delete',
-    'classes:read', 'classes:create', 'classes:update',
-    'subjects:read', 'subjects:create',
-    'grades:read',
-    'payments:read', 'payments:verify', 'payments:create', 'payments:update',
-    'discipline:read', 'communications:read', 'communications:create',
-    'homework:read', 'convocations:read', 'convocations:create',
-    'stats:read', 'profile:read', 'profile:update',
-    'payment-gateways:manage', 'currency:manage', 'transactions:read',
-    'notifications:read',
-  ],
-  ADMIN_FREEMIUM: [
-    'school:read',
-    'users:read', 'users:create', 'users:update',
-    'students:read', 'students:create', 'students:update',
-    'classes:read', 'classes:create',
-    'subjects:read', 'subjects:create',
-    'grades:read',
-    'profile:read', 'profile:update',
-    'notifications:read',
-  ],
-  CASHIER: [
-    'school:read',
-    'students:read',
-    'payments:read', 'payments:create', 'payments:update', 'payments:verify',
-    'communications:read',
-    'stats:read', 'profile:read', 'profile:update',
-    'payment-gateways:manage', 'currency:manage', 'transactions:read',
-    'notifications:read',
-  ],
-  DIRECTION_MATERNELLE: [
-    'school:read', 'users:read', 'students:read', 'students:update', 'students:create',
-    'classes:read', 'classes:create', 'classes:update', 'classes:delete',
-    'subjects:read', 'subjects:create', 'grades:read', 'grades:create', 'grades:update',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'communications:read', 'communications:create',
-    'homework:read', 'homework:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'stats:read', 'profile:read', 'profile:update',
-    'notifications:read',
-  ],
-  DIRECTION_PRIMAIRE: [
-    'school:read', 'users:read', 'students:read', 'students:update', 'students:create',
-    'classes:read', 'classes:create', 'classes:update', 'classes:delete',
-    'subjects:read', 'subjects:create', 'grades:read', 'grades:create', 'grades:update',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'communications:read', 'communications:create',
-    'homework:read', 'homework:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'stats:read', 'profile:read', 'profile:update',
-    'payment-gateways:manage', 'currency:manage', 'transactions:read',
-    'notifications:read',
-  ],
-  DIRECTION_SECONDAIRE: [
-    'school:read', 'users:read', 'students:read', 'students:update', 'students:create',
-    'classes:read', 'classes:create', 'classes:update', 'classes:delete',
-    'subjects:read', 'subjects:create', 'grades:read', 'grades:create', 'grades:update',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'communications:read', 'communications:create',
-    'homework:read', 'homework:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'stats:read', 'profile:read', 'profile:update',
-    'payment-gateways:manage', 'currency:manage', 'transactions:read',
-    'notifications:read',
-  ],
-  DISCIPLINE_MATERNELLE: [
-    'school:read', 'students:read', 'classes:read',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'attendance:read', 'attendance:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'communications:read',
-    'profile:read', 'profile:update', 'notifications:read',
-  ],
-  DISCIPLINE_PRIMAIRE: [
-    'school:read', 'students:read', 'classes:read',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'attendance:read', 'attendance:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'communications:read',
-    'profile:read', 'profile:update', 'notifications:read',
-  ],
-  DISCIPLINE_SECONDAIRE: [
-    'school:read', 'students:read', 'classes:read',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'attendance:read', 'attendance:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'communications:read',
-    'profile:read', 'profile:update', 'notifications:read',
-  ],
-  HEAD_TEACHER: [
-    'students:read', 'students:create', 'students:update',
-    'grades:read', 'grades:create', 'grades:update',
-    'classes:read', 'classes:update',
-    'subjects:read',
-    'discipline:read', 'discipline:create',
-    // Convocations retirées : seuls les PARENTS, la DIRECTION, la DISCIPLINE,
-    // l'ADMIN DE L'ÉCOLE et le SECRÉTAIRE voient les convocations. Un professeur
-    // (titulaire inclus) ne voit que les notes et les communications reçues.
-    'homework:read', 'homework:create',
-    'communications:read',
-    'stats:read',
-    'notifications:read',
-  ],
-  TEACHER: [
-    'students:read',
-    'grades:read', 'grades:create', 'grades:update',
-    'classes:read', 'subjects:read',
-    'homework:read', 'homework:create',
-    'discipline:read',
-    // Conduite : le prof soumet des demandes de points (création) —
-    // l'approbation reste réservée au disciplinaire (discipline:update).
-    'discipline:create',
-    'communications:read',
-    'notifications:read',
-  ],
-  PARENT: [
-    'students:read', 'payments:read', 'grades:read', 'convocations:read', 'convocations:update', 'profile:read', 'profile:update',
-    'communications:read', 'homework:read', 'discipline:read', 'stats:read',
-    'classes:read', 'subjects:read', 'school:read',
-    'notifications:read',
-  ],
-  DISCIPLINE: [
-    'students:read', 'classes:read',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'convocations:read', 'convocations:create',
-    'communications:read',
-    'stats:read', 'notifications:read',
-  ],
-  EPS: [
-    'school:read', 'students:read', 'classes:read', 'grades:read', 'subjects:read',
-    'dispenses:read', 'communications:read', 'homework:read',
-    'profile:read', 'profile:update', 'notifications:read',
-  ],
-  MEDICAL: [
-    'school:read', 'students:read', 'students:update', 'classes:read',
-    'dispenses:read', 'dispenses:create', 'dispenses:update',
-    'communications:read', 'communications:create',
-    'profile:read', 'profile:update', 'notifications:read',
-  ],
-  SCHOOL_ADMIN: [
-    'school:read',
-    'comments:approve', 'comments:delete', // modération des avis de sa propre école
-    'users:read', 'users:create', 'users:update', 'users:delete',
-    'students:read', 'students:create', 'students:update', 'students:delete',
-    'payments:read', 'payments:create', 'payments:update', 'payments:verify',
-    'grades:read', 'grades:create', 'grades:update',
-    'classes:read', 'classes:create', 'classes:update', 'classes:delete',
-    'subjects:read', 'subjects:create',
-    'discipline:read', 'discipline:create', 'discipline:update',
-    'attendance:read', 'attendance:create',
-    'convocations:read', 'convocations:create', 'convocations:update',
-    'communications:read', 'communications:create',
-    'homework:read', 'homework:create',
-    'stats:read', 'profile:read', 'profile:update',
-    'schools:read',
-    'payment-gateways:manage', 'currency:manage', 'transactions:read',
-    'notifications:read',
-    // Support EduGest : l'admin d'école peut ouvrir des tickets et discuter
-    // avec le support client / l'agent IA.
-    'support:read', 'support:create',
-  ],
-  // ── Compte CORPORATE (client multi-écoles) : hors école (schoolId null),
-  // voit SES écoles agrégées. Différent d'un compte école par conception. ──
-  CORPORATE_ADMIN: [
-    'corporate:read', 'corporate-schools:read',
-    'support:read', 'support:create', // tickets + agent IA
-    'stats:read', 'profile:read', 'profile:update', 'notifications:read',
-  ],
-  // ── Support client EduGest : accomplit les tâches avec les corporates
-  // (tickets, réponses, relances) + lecture du journal d'activité. ──
-  SUPPORT_AGENT: [
-    'support:read', 'support:create', 'support:handle', // file complète + réponses + statuts
-    'corporate:read', 'corporate-schools:read', // contexte client pour traiter les demandes
-    'logs:read',
-    'profile:read', 'profile:update',
-  ],
-};
-
-// ─── School-tier-aware permission resolution ─────────────────────────────────
-// Tier ESSENTIEL: Élèves, Classes, Notes, Parents, Paiements, Devoirs, Discipline
-// Tier STANDARD: Tout Essentiel + Bulletins, Communications, Convocations
-// Tier FREEMIUM: Élèves, Classes, Notes, Paiements (le plus limité)
-
-// Permissions RESTREINTES au tier ESSENTIEL (retirées par rapport à STANDARD+)
-const ESSENTIEL_DENIED = [
-  'communications:read', 'communications:create',
-  'convocations:read', 'convocations:create', 'convocations:update',
-  'payments:verify', // Pas de vérification de paiements côté admin essentiel
-  'school:update', 'users:delete', // Pas de suppression d'utilisateurs
-  'payment-gateways:manage', 'currency:manage', 'transactions:read', // Pas de config paiements
-]
-
-// Permissions RESTREINTES au tier FREEMIUM (le plus limité)
-const FREEMIUM_DENIED = [
-  ...ESSENTIEL_DENIED,
-  'payments:create', 'payments:update', 'payments:verify',
-  'homework:create', 'homework:read',
-  'discipline:create', 'discipline:update',
-  'subjects:create',
-  'users:create', 'users:delete',
-  'school:update',
-]
-
-// Permissions ajoutées aux DIRECTION_* en FREEMIUM (bonus)
-const FREEMIUM_ADMIN_ROLES = ['DIRECTION_MATERNELLE', 'DIRECTION_PRIMAIRE', 'DIRECTION_SECONDAIRE']
-
+// Les restrictions par forfait sont appliquées par le moteur Rust :
+//   ESSENTIEL_DENIED / FREEMIUM_DENIED → rust/permissions-core/src/lib.rs
+// La lecture du forfait en base reste ici ; la décision est en Rust.
 async function getEffectivePermissions(role: string, schoolId: string | null): Promise<string[]> {
-  const base = [...(ROLE_PERMISSIONS[role] || [])]
-  // ── Permission dérivée : grille tarifaire de l'école (frais scolaires).
-  // Les routes /api/school-fees exigeaient 'school:update', qui n'existe dans
-  // AUCUNE liste de base (seulement dans les listes de retrait de forfait et
-  // dans le bonus DIRECTION_* d'une école FREEMIUM) : le SCHOOL_ADMIN recevait
-  // donc 403 en Standard/Premium, et les DIRECTION_* 403 hors Freemium.
-  if (SCHOOL_FEES_ROLES.includes(role)) {
-    if (!base.includes('school-fees:manage')) base.push('school-fees:manage')
-  }
-  if (!schoolId) return base
-
-  const school = await db.school.findUnique({ where: { id: schoolId }, select: { subscriptionTier: true } })
-  const tier = school?.subscriptionTier || 'FREEMIUM'
-
-  // --- Rôles DIRECTION_* d'une école FREEMIUM : bonus SECRETARY (gérance de
-  // leur école) — comportement produit conservé, la matrice des features
-  // (requireFeature) continue de s'appliquer par ailleurs ---
-  if (FREEMIUM_ADMIN_ROLES.includes(role) && tier === 'FREEMIUM') {
-    const secretaryPerms = ROLE_PERMISSIONS['SECRETARY'] || []
-    const merged = [...new Set([...base, ...secretaryPerms])]
-    merged.push('school:update')
-    return merged
-  }
-
-  // --- TOUS les rôles rattachés à une école : restrictions de forfait
-  // appliquées côté serveur (SCHOOL_ADMIN, ADMIN_FREEMIUM, DIRECTION*,
-  // SECRETARY, CASHIER, TEACHER…). Une fonctionnalité masquée dans l'UI
-  // doit l'être aussi dans l'API. ---
-  const denied = tier === 'FREEMIUM' ? FREEMIUM_DENIED : tier === 'ESSENTIEL' ? ESSENTIEL_DENIED : []
-  if (denied.length === 0) return base
-  return base.filter(p => !denied.includes(p))
+  if (!schoolId) return permissionsEngine.effectivePermissions(role);
+  const school = await db.school.findUnique({ where: { id: schoolId }, select: { subscriptionTier: true } });
+  const tier = school?.subscriptionTier || 'FREEMIUM';
+  return permissionsEngine.effectivePermissions(role, tier);
 }
 
 export async function requirePermission(request: NextRequest, permission: string): Promise<{ user: AuthUser } | { error: Response }> {

@@ -8,7 +8,7 @@ const WA_DIR = path.join(PROJECT_DIR, 'mini-services', 'whatsapp-server');
 
 console.log('');
 console.log('  ╔══════════════════════════════════════╗');
-console.log('  ║        EduGest - Demarrage           ║');
+console.log('  ║      KELASI360 - Demarrage           ║');
 console.log('  ╚══════════════════════════════════════╝');
 console.log('');
 

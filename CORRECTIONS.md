@@ -90,10 +90,42 @@
 - ESLint : **20 messages / 18 erreurs** (contre 71 / 69 avant), toutes hors périmètre : 15 `no-require-imports` dans `scripts/*.js`, 3 `set-state-in-effect` préexistants, 2 directives `eslint-disable` inutiles. **Aucune `react-hooks/rules-of-hooks`.**
 
 **Vérifications d'exécution (10/10/2026, après levée de la restriction de bac à sable)**
-- ✅ **`next build --webpack` : exit 0** — les **161 routes** compilent (`161 routes` listées, pages statiques et dynamiques générées). Le build tournait sur la branche SQLite (`DATABASE_URL=file:…/db/desktop-template.db`) comme en CI.
-- ✅ **Serveur standalone de production** démarré (`node .next/standalone/server.js`, base SQLite de test) : `/api/health` → `{"status":"ok","database":"up"}`.
-- ✅ **Suite de sécurité du projet** ([`scripts/security-tests/run-security-tests.mjs`](scripts/security-tests/run-security-tests.mjs)) : **31 réussis / 0 échoué** — authentification, escalade de rôle (6 contrôles), isolation multi-écoles (7 contrôles, dont « frais de l'école B = REFUSÉ / scopés » après le passage à `school-fees:manage`), IDOR parent (5 contrôles), restrictions d'abonnement (webhook sans signature, auto-upgrade ENTERPRISE, activation PREMIUM sans paiement).
-- ✅ **Smoke test navigateur réel** ([`scripts/ui-smoke.mjs`](scripts/ui-smoke.mjs), Chromium local, session par cookie httpOnly) : **6 vues OK / 0 en échec** — `/dashboard`, `/students`, `/grades`, `/payments`, `/communications`, `/convocation`. Chaque vue se monte, se peint et **aucune erreur « Rendered more/fewer hooks »** n'apparaît (les 4 composants corrigés du BUG-16 sont couverts : Communications et Convocations de `page.tsx`, `GradesView`, `PaymentsView`). Captures : `qa-shots/corrections/`.
+- ✅ **`next build --webpack` : exit 0** — les **161 routes** compilent (branche SQLite, comme en CI).
+- ✅ **Serveur standalone de production** (base SQLite de test) : `/api/health` → `{"status":"ok","database":"up"}`.
+- ✅ **Suite de sécurité du projet** ([`scripts/security-tests/run-security-tests.mjs`](scripts/security-tests/run-security-tests.mjs)) : **31 réussis / 0 échoué** — authentification, escalade de rôle, isolation multi-écoles (dont « frais de l'école B = REFUSÉ / scopés »), IDOR parent, restrictions d'abonnement.
+- ✅ **Suite de vérification des correctifs** ([`scripts/verify-fixes.mjs`](scripts/verify-fixes.mjs), écrite pour l'occasion) : **30 réussis / 0 échoué** sur les scénarios métier réels :
+
+  | Test | Résultat observé |
+  |------|------------------|
+  | BUG-1 webhook en devise étrangère | 1 USD (convertedAmount 2 500) crédite **2 500**, record passé **PAID** |
+  | BUG-2 rejeu de webhook | 1er envoi → PARTIAL 400 ; rejeu → **`duplicate: true`**, paidAmount reste **400** (pas 800) |
+  | BUG-13 sous-paiement sans PaymentRecord | **422** + transaction **AMOUNT_MISMATCH** (jamais SUCCESS) |
+  | BUG-23 arrondi des montants | `33.5` enregistré **34** (et non 33) |
+  | BUG-4 preuve de paiement à usage unique | 1er renouvellement **200**, 2e **refusé**, demande **CONSUMED** |
+  | BUG-12 bulletin en ESSENTIEL | **403 `report_cards`** ; en STANDARD le contrôle passe |
+  | BUG-6 IDOR config devise | école étrangère **403**, sa propre école **200** |
+  | BUG-9 passkey M-Pesa | absent de la réponse API (fixture en clair → masquée) |
+  | BUG-10 SUCCESS manuel | caissier → **403** |
+  | BUG-22 agent WhatsApp partagé | SCHOOL_ADMIN → `logout` **403** |
+  | BUG-21 personnalisation | école STANDARD → **403** (PREMIUM+ requis) |
+  | BUG-17 frais scolaires | SCHOOL_ADMIN → création **201** (était 403) |
+  | BUG-18 recherche d'élève | élève d'une autre école **introuvable** (aucune suggestion) |
+  | BUG-25 moyenne 0 | stockée **0** (et non `null`) |
+  | BUG-3 paiement partiel | statut **PARTIAL** + **`paidAt` renseigné** (donc visible en caisse) |
+  | BUG-8 scoping de cycle | `DISCIPLINE_MATERNELLE` **ne voit pas** la sanction du secondaire |
+
+- ✅ **Smoke test navigateur réel** ([`scripts/ui-smoke.mjs`](scripts/ui-smoke.mjs), Chromium local, session par cookie httpOnly) : **6 vues OK / 0 en échec** — `/dashboard`, `/students`, `/grades`, `/payments`, `/communications`, `/convocation`, **aucune erreur « Rendered more/fewer hooks »**. Captures : `qa-shots/corrections/`.
+
+> ⚠️ **Le test d'exécution a rattrapé un correctif incomplet** : ma première correction de BUG-2 posait bien la garde d'idempotence, mais **le marqueur n'était pas écrit** dans la branche « sous-paiement » — le rejeu recréditait donc (400 → 800, mesuré). Le marqueur (`gatewayResponse.credited`) a été ajouté, le build relancé et le test repasse. C'est précisément ce que la lecture statique n'avait pas vu.
+
+**Rejouer la suite** (base jetable) :
+```bash
+cp db/desktop-template.db db/verify-fixes.db
+# serveur standalone sur la base de test, avec les secrets de test, puis :
+DATABASE_URL="file:.../db/verify-fixes.db" ORANGE_MONEY_WEBHOOK_SECRET=wh-test-secret \
+  RESET_RATE_LIMITS=1 node scripts/verify-fixes.mjs http://127.0.0.1:3210
+```
+Deux limiteurs sont **en mémoire** dans le processus serveur (création d'écoles, login) : redémarrer le serveur entre deux exécutions complètes, ou passer `RESET_RATE_LIMITS=1` (qui vide les compteurs persistés).
 
 **Ce qui reste à tester manuellement** (scénarios métier difficiles à automatiser sans fixtures dédiées) :
 1. paiement en ligne en devise étrangère (montant crédité en monnaie de base) ;

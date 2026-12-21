@@ -231,7 +231,7 @@ export function GlowCard({ children, className, glowColor, style, onClick }: Glo
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MagneticButton — bouton attiré par le curseur (effet magnétique).
-// ─────────────���───────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 interface MagneticButtonProps {
   children: ReactNode
   className?: string
@@ -425,3 +425,4 @@ export function GradientText({
     </motion.span>
   )
 }
+export { AnimatedIcon, type AnimatedIconProps } from './animated-icon'

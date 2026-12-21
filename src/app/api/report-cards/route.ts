@@ -6,6 +6,7 @@ import { notifyBulletin } from '@/lib/whatsapp-agent';
 import { notifyPassingUpdateToAdmins } from '@/lib/passing-notify';
 import { requireFeature } from '@/lib/feature-gate';
 import { pinAfter } from '@/lib/request-pin';
+import { logAudit } from '@/lib/audit';
 
 // Rôles pouvant enregistrer une décision de passage. (Avant : rôle fantôme
 // 'ADMIN' inexistant et SCHOOL_ADMIN/DIRECTION absents.)
@@ -281,6 +282,65 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('[ReportCard] Error saving report card:', error);
+    return NextResponse.json({ error: sanitizeError(error) }, { status: 500 });
+  }
+}
+
+// PATCH /api/report-cards
+// Verrouille (isUnlocked=false) ou déverrouille (true) le bulletin d'un élève.
+// Quand il est verrouillé, les notes du trimestre sont figées (grade-lock.ts).
+export async function PATCH(request: NextRequest) {
+  try {
+    const authResult = await requireRole(request, CONFIG_ROLES);
+    if ('error' in authResult) return authResult.error;
+    const { user } = authResult;
+
+    const body = await request.json();
+    const { studentId, trimester, schoolYearId, isUnlocked } = body;
+    if (!studentId || !trimester || typeof isUnlocked !== 'boolean') {
+      return NextResponse.json({ error: 'studentId, trimester et isUnlocked (booléen) sont requis' }, { status: 400 });
+    }
+
+    const student = await db.student.findUnique({
+      where: { id: studentId },
+      select: { schoolId: true, firstName: true, lastName: true },
+    });
+    if (!student) return NextResponse.json({ error: 'Élève non trouvé' }, { status: 404 });
+    if (!verifySchoolAccess(user, student.schoolId)) {
+      return NextResponse.json({ error: 'Accès non autorisé' }, { status: 403 });
+    }
+
+    let yearId: string | undefined = schoolYearId || undefined;
+    if (!yearId) {
+      const active = await db.schoolYear.findFirst({
+        where: { schoolId: student.schoolId, isActive: true },
+        select: { id: true },
+      });
+      yearId = active?.id;
+    }
+    if (!yearId) return NextResponse.json({ error: 'Année scolaire active non trouvée' }, { status: 404 });
+
+    const card = await db.reportCard.findUnique({
+      where: { studentId_trimester_schoolYearId: { studentId, trimester, schoolYearId: yearId } },
+    });
+    if (!card) return NextResponse.json({ error: 'Aucun bulletin pour cet élève/trimestre' }, { status: 404 });
+
+    const updated = await db.reportCard.update({ where: { id: card.id }, data: { isUnlocked } });
+
+    await logAudit({
+      action: isUnlocked ? 'REPORT_CARD_UNLOCKED' : 'REPORT_CARD_LOCKED',
+      userId: user.id,
+      userName: user.name || '',
+      userRole: user.role,
+      entityType: 'ReportCard',
+      entityId: card.id,
+      details: `${isUnlocked ? 'Déverrouillage' : 'Verrouillage'} du bulletin ${trimester} de ${student.firstName} ${student.lastName}`,
+      schoolId: student.schoolId,
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error('[ReportCard] Error updating lock:', error);
     return NextResponse.json({ error: sanitizeError(error) }, { status: 500 });
   }
 }

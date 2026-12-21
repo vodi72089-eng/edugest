@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useEduGestStore, authFetch, ViewType } from '@/lib/store'
 import { Users, School, AlertTriangle, Clock, BarChart3, UserPlus,
 MessageSquare, Megaphone } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts'
 import { ACCENT, SUCCESS, WARNING, DANGER, INFO, GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE } from '@/lib/constants'
 import { formatNumber } from '@/lib/helpers'
@@ -59,10 +60,10 @@ export default function SecretaryDashboard({ role }: { role?: string } = {}) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
-        <StatCard label="Total élèves" value={formatNumber(totalStudents)} icon={<Users size={16} />} color={ACCENT} onClick={() => setCurrentView('students')} />
-        <StatCard label="Classes actives" value={String(totalClasses)} icon={<School size={16} />} color={INFO} onClick={() => setCurrentView('classes')} />
-        <StatCard label="Avertissements" value={String(disciplineStats?.greylist || 0)} icon={<AlertTriangle size={16} />} color={WARNING} onClick={() => setCurrentView('discipline')} />
-        {!isDirection && <StatCard label="Impayés" value={String(paymentStats?.overdue || 0)} icon={<Clock size={16} />} color={DANGER} onClick={() => setCurrentView('payments')} />}
+        <StatCard label="Total élèves" value={formatNumber(totalStudents)} icon={<AnimatedIcon name='eleves' size={26} />} color={ACCENT} onClick={() => setCurrentView('students')} />
+        <StatCard label="Classes actives" value={String(totalClasses)} icon={<AnimatedIcon name='classes' size={26} />} color={INFO} onClick={() => setCurrentView('classes')} />
+        <StatCard label="Avertissements" value={String(disciplineStats?.greylist || 0)} icon={<AnimatedIcon name='notifications' size={26} />} color={WARNING} onClick={() => setCurrentView('discipline')} />
+        {!isDirection && <StatCard label="Impayés" value={String(paymentStats?.overdue || 0)} icon={<AnimatedIcon name='echeances' size={26} />} color={DANGER} onClick={() => setCurrentView('payments')} />}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-6 mb-6">
@@ -102,10 +103,10 @@ export default function SecretaryDashboard({ role }: { role?: string } = {}) {
           <div className="grid grid-cols-2 gap-3">
             {[
               { icon: <UserPlus size={20} />, label: 'Ajouter élève', view: 'students' as ViewType, color: ACCENT },
-              { icon: <MessageSquare size={20} />, label: 'Communication', view: 'communications' as ViewType, color: INFO },
+              { icon: <AnimatedIcon name='messagerie' size={28} animateOnHover />, label: 'Communication', view: 'communications' as ViewType, color: INFO },
               // Convocation : direction uniquement (retiré du compte secrétaire).
               // Paiement : géré par la caisse (retiré du compte secrétaire).
-              ...(isDirection ? [{ icon: <Megaphone size={20} />, label: 'Convocation', view: 'convocation' as ViewType, color: WARNING }] : []),
+              ...(isDirection ? [{ icon: <AnimatedIcon name='convocation' size={28} animateOnHover />, label: 'Convocation', view: 'convocation' as ViewType, color: WARNING }] : []),
             ].map(a => (
               <button key={a.label} onClick={() => setCurrentView(a.view)} className="group flex flex-col items-center gap-2.5 p-4 rounded-2xl border border-[oklch(92%_0.005_250)] hover:border-[oklch(72%_0.15_65_/_0.3)] transition-all duration-300 hover:-translate-y-0.5" style={{ boxShadow: '0 1px 2px oklch(20% 0.02 250 / 0.03)' }}>
                 <div className="w-11 h-11 rounded-xl grid place-items-center transition-all duration-300 group-hover:scale-110 group-hover:rotate-3" style={{ color: 'white', background: `linear-gradient(135deg, ${a.color}, oklch(72% 0.15 65))`, boxShadow: `0 4px 12px ${a.color}25` }}>{a.icon}</div>

@@ -739,6 +739,29 @@ model PaymentTransaction {
   updatedAt      DateTime @updatedAt
 }
 
+// Grand livre en double écriture, APPEND-ONLY : n'enregistre QUE des mouvements
+// comptables, ne détient jamais d'argent (les fonds restent chez l'agrégateur
+// ou sur le compte marchand de l'école). Un événement = un groupe de lignes
+// équilibrées, appliqué au plus une fois grâce à @@unique([groupKey, lineNo]).
+model LedgerEntry {
+  id        String   @id @default(cuid())
+  groupKey  String   // clé d'idempotence de l'événement (ex. payment:<txId>)
+  lineNo    Int      // numéro de ligne dans le groupe
+  schoolId  String?  // école concernée (null = plateforme)
+  studentId String?
+  account   String   // ex. school:<id>:fees_receivable
+  direction String   // DEBIT | CREDIT
+  amount    Float
+  currency  String   @default("CDF")
+  memo      String?
+  createdBy String?  // userId, "webhook", "system"
+  createdAt DateTime @default(now())
+
+  @@unique([groupKey, lineNo])
+  @@index([schoolId, createdAt])
+  @@index([account])
+}
+
 model SettingsApproval {
   id          String   @id @default(cuid())
   schoolId    String

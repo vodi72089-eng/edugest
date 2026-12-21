@@ -7,7 +7,7 @@ import { GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE, ACCENT, IVORY, GOLD_SOFT, DANGER, 
 import { getInitials, formatNumber, getStatusPill } from '@/lib/helpers'
 import StudentAvatar from '@/components/ui/StudentAvatar'
 import StudentCardModal from './StudentCardModal'
-import { Plus, X, Users, ChevronDown, Eye, EyeOff, Edit, Trash2, Check, Archive, IdCard } from 'lucide-react'
+import { Plus, X, Users, ChevronDown, Eye, EyeOff, Edit, Trash2, Check, Archive, IdCard, Upload, FileUp } from 'lucide-react'
 import { toast } from 'sonner'
 import SearchAutocomplete, { AutocompleteItem } from './SearchAutocomplete'
 import AppSelect from '@/components/ui/AppSelect'
@@ -29,6 +29,13 @@ export default function StudentsView() {
   const [studentSuggestions, setStudentSuggestions] = useState<AutocompleteItem[]>([])
   const [studentSearchLoading, setStudentSearchLoading] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
+  // ── Import CSV à l'onboarding (API /api/school/import-csv) ──
+  const [showImport, setShowImport] = useState(false)
+  const [importCsv, setImportCsv] = useState('')
+  type ImportSummary = { total: number; created: number; skipped: number; errors: Array<{ line: number; message: string }>; classesCreated: number }
+  const [importPreview, setImportPreview] = useState<ImportSummary | null>(null)
+  const [importResult, setImportResult] = useState<ImportSummary | null>(null)
+  const [importing, setImporting] = useState(false)
   const [addGender, setAddGender] = useState('M')
   const [classes, setClasses] = useState<ClassData[]>([])
   const [selectedClassId, setSelectedClassId] = useState('')
@@ -294,6 +301,32 @@ export default function StudentsView() {
     finally { setSavingEdit(false) }
   }
 
+  // Import CSV : dryRun=true pour l'aperçu (aucune écriture), sinon import réel.
+  async function handleImportCsv(dryRun: boolean) {
+    if (!importCsv.trim()) { toast.error('Collez d’abord le contenu du fichier CSV'); return }
+    setImporting(true)
+    try {
+      const res = await authFetch('/api/school/import-csv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'students', schoolId: activeSchoolId, csv: importCsv, dryRun }),
+      })
+      const j = await res.json()
+      if (!res.ok) { toast.error(j.error || 'Import refusé'); return }
+      if (dryRun) {
+        setImportPreview(j.data)
+        setImportResult(null)
+      } else {
+        setImportResult(j.data)
+        setImportPreview(null)
+        toast.success(`${j.data.created} élève(s) importé(s)`)
+        const json = await authFetch(`/api/students?limit=50${activeSchoolId ? `&schoolId=${activeSchoolId}` : ''}`).then(r => r.json())
+        setStudents(json.data || [])
+      }
+    } catch { toast.error('Erreur réseau pendant l’import') }
+    finally { setImporting(false) }
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
@@ -306,6 +339,13 @@ export default function StudentsView() {
         </div>
         <button onClick={() => setShowAdd(true)} className="edu-gold-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold">
           <Plus size={14} /> Ajouter un élève
+        </button>
+        <button
+          onClick={() => { setShowImport(true); setImportPreview(null); setImportResult(null) }}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border transition hover:bg-[oklch(97%_0.005_175)]"
+          style={{ borderColor: BORDER, color: TEXT_PRIMARY }}
+        >
+          <Upload size={14} /> Importer
         </button>
         {archivedCount > 0 && (
           <button onClick={() => setShowArchives(!showArchives)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border border-[oklch(85%_0.02_175)]" style={{ color: TEXT_PRIMARY }}>
@@ -473,6 +513,74 @@ export default function StudentsView() {
                 Ajouter l&apos;élève
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showImport && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowImport(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="import-title" className="bg-white rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
+              <h2 id="import-title" className="text-lg font-bold" style={{ color: TEXT_PRIMARY }}>Importer des élèves (CSV)</h2>
+              <button onClick={() => setShowImport(false)} aria-label="Fermer"><X size={18} /></button>
+            </div>
+            <p className="text-[13px] mb-4 leading-relaxed" style={{ color: TEXT_MUTED_LUXE }}>
+              Colonnes reconnues : <b>prénom, nom, classe</b> (obligatoires), sexe, date de naissance, téléphone, téléphone parent, adresse.
+              Séparateur virgule ou point-virgule. Les classes inconnues sont créées automatiquement ; l’élève est rattaché au parent si son téléphone existe déjà.
+            </p>
+            <label htmlFor="import-csv" className="text-sm font-medium" style={{ color: TEXT_PRIMARY }}>Contenu du fichier</label>
+            <textarea
+              id="import-csv"
+              value={importCsv}
+              onChange={e => { setImportCsv(e.target.value); setImportPreview(null); setImportResult(null) }}
+              rows={8}
+              spellCheck={false}
+              placeholder={'prénom,nom,classe,sexe\nAline,Kabila,6ème A,F\nJosué,Mbala,6ème A,M'}
+              className="w-full mt-1 mb-4 px-3 py-2 border border-[oklch(90%_0.01_175)] rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-[oklch(72%_0.15_65_/_0.3)] focus:border-[oklch(72%_0.15_65_/_0.5)]"
+            />
+
+            {(importPreview || importResult) && (() => {
+              const d = importPreview || importResult!
+              return (
+                <div className="mb-4 border border-[oklch(90%_0.01_175)] rounded-xl p-4">
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]" style={{ color: TEXT_PRIMARY }}>
+                    <span><b>{d.total}</b> lignes</span>
+                    <span style={{ color: 'oklch(45% 0.12 150)' }}><b>{d.created}</b> {importResult ? 'importés' : 'valides'}</span>
+                    <span><b>{d.skipped}</b> ignorés</span>
+                    <span style={{ color: d.errors.length ? DANGER : undefined }}><b>{d.errors.length}</b> erreurs</span>
+                    {d.classesCreated > 0 && <span><b>{d.classesCreated}</b> classe(s) créée(s)</span>}
+                  </div>
+                  {d.errors.length > 0 && (
+                    <ul className="mt-2 max-h-32 overflow-y-auto text-[12px] space-y-0.5" style={{ color: DANGER }}>
+                      {d.errors.map((err, i) => (
+                        <li key={i}>Ligne {err.line} : {err.message}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })()}
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => handleImportCsv(true)}
+                disabled={importing}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border transition hover:bg-[oklch(97%_0.005_175)] disabled:opacity-50"
+                style={{ borderColor: BORDER, color: TEXT_PRIMARY }}
+              >
+                <FileUp size={14} /> Aperçu sans écrire
+              </button>
+              <button
+                type="button"
+                onClick={() => handleImportCsv(false)}
+                disabled={importing}
+                className="edu-gold-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
+              >
+                {importing ? <div className="h-4 w-4 border-2 border-[oklch(15%_0.02_250)] border-t-transparent rounded-full animate-spin" /> : <Upload size={14} />}
+                Importer
+              </button>
+            </div>
           </div>
         </div>
       )}

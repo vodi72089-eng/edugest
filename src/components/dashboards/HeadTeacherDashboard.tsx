@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useEduGestStore, authFetch } from '@/lib/store'
 import { Users, Target, Award } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { ACCENT, SUCCESS, INFO, GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE } from '@/lib/constants'
 import StatCard from './StatCard'
 
@@ -71,9 +72,9 @@ export default function HeadTeacherDashboard() {
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-        <StatCard label="Élèves" value={String(classInfo?.studentCount || 0)} icon={<Users size={16} />} color={ACCENT} onClick={() => setCurrentView('classes')} />
-        <StatCard label="Matière" value={subjectName} icon={<Target size={16} />} color={SUCCESS} />
-        <StatCard label="Titulaire" value={isTitulaire ? 'Oui' : 'Non'} icon={<Award size={16} />} color={INFO} />
+        <StatCard label="Élèves" value={String(classInfo?.studentCount || 0)} icon={<AnimatedIcon name='eleves' size={26} />} color={ACCENT} onClick={() => setCurrentView('classes')} />
+        <StatCard label="Matière" value={subjectName} icon={<AnimatedIcon name='matieres' size={26} />} color={SUCCESS} />
+        <StatCard label="Titulaire" value={isTitulaire ? 'Oui' : 'Non'} icon={<AnimatedIcon name='medaille' size={26} />} color={INFO} />
       </div>
     </div>
   )

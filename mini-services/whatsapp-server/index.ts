@@ -16,7 +16,7 @@ import makeWASocketBase, {
   fetchLatestBaileysVersion,
   WASocket,
   DisconnectReason,
-} from '@trashcore/baileys';
+} from 'baileys-2026';
 import { Boom } from '@hapi/boom';
 import QRCode from 'qrcode';
 import http from 'http';
@@ -28,7 +28,8 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Port fixe par défaut (3001) ; l'app desktop (Electron) peut imposer un port
 // libre via WA_PORT (plusieurs instances sur la même machine).
-const PORT = Number(process.env.WA_PORT) || 3001;
+// SERVER_PORT est le port alloué injecté par Pterodactyl.
+const PORT = Number(process.env.WA_PORT || process.env.SERVER_PORT) || 3001;
 // Dossier de session : priorité à WHATSAPP_AUTH_DIR (utile en Docker),
 // sinon <racine du projet>/whatsapp-auth (gitignoré, jamais commité).
 const AUTH_DIR = process.env.WHATSAPP_AUTH_DIR
@@ -444,7 +445,7 @@ const server = http.createServer(async (req, res) => {
         connectedPhone,
         pairingCode,
         pairingPhone,
-        server: 'natsu-baileys-v10',
+        server: 'baileys-2026',
       });
     }
 
@@ -614,10 +615,11 @@ const server = http.createServer(async (req, res) => {
 
 // ── SÉCURITÉ : écoute par défaut sur 127.0.0.1 uniquement (avant : toutes
 // les interfaces → API de contrôle WhatsApp exposée au LAN). WA_HOST permet
-// de surcharger pour Docker.
-const WA_HOST = process.env.WA_HOST || '127.0.0.1';
+// de surcharger pour Docker/Pterodactyl. Quand le panel injecte SERVER_PORT,
+// on écoute automatiquement sur 0.0.0.0 : sinon le port alloué est injoignable.
+const WA_HOST = process.env.WA_HOST || (process.env.SERVER_PORT ? '0.0.0.0' : '127.0.0.1');
 server.listen(PORT, WA_HOST, () => {
-  console.log(`[WhatsApp Server] natsu-baileys-v10 démarré sur ${WA_HOST}:${PORT}`);
+  console.log(`[WhatsApp Server] baileys-2026 démarré sur ${WA_HOST}:${PORT}`);
   console.log(`[WhatsApp Server] Auth dir: ${AUTH_DIR}`);
   startWhatsApp().catch(e => console.error('[WhatsApp] Erreur au démarrage :', e?.message));
 });

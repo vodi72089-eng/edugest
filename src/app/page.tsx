@@ -82,6 +82,7 @@ import {
    User, Landmark, Palette, BellRing, HeartPulse, Database, Stethoscope, Volume2, VolumeX, CalendarCheck, CalendarDays,
    LifeBuoy, Headset, ScrollText, Bot, Newspaper, MonitorSmartphone, IdCard
 } from 'lucide-react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { Link000, Link001 } from '@/components/ui/skiper-ui/skiper40'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -766,12 +767,12 @@ function HomeView() {
   }
 
   const FEATURES = [
-    { icon: <GraduationCap size={24} />, title: 'Gestion Scolaire Intégrale', desc: 'Notes, bulletins, emploi du temps — tout en un seul endroit' },
-    { icon: <MessageSquare size={24} />, title: 'Communication Instantanée', desc: 'WhatsApp, SMS, notifications push pour rester connecté' },
-    { icon: <CreditCard size={24} />, title: 'Paiements Simplifiés', desc: 'Mobile Money, virement, espèces — encaissez facilement' },
-    { icon: <Building2 size={24} />, title: 'Multi-Écoles', desc: 'Gérez plusieurs établissements depuis un tableau de bord unique' },
-    { icon: <Shield size={24} />, title: 'Sécurité & Conformité', desc: 'Données protégées, conformes aux normes africaines' },
-    { icon: <BarChart3 size={24} />, title: 'Analytique Avancée', desc: 'Tableaux de bord et rapports en temps réel' },
+    { icon: <AnimatedIcon name='diplome' size={36} />, title: 'Gestion Scolaire Intégrale', desc: 'Notes, bulletins, emploi du temps — tout en un seul endroit' },
+    { icon: <AnimatedIcon name='messagerie' size={36} />, title: 'Communication Instantanée', desc: 'WhatsApp, SMS, notifications push pour rester connecté' },
+    { icon: <AnimatedIcon name='paiements' size={36} />, title: 'Paiements Simplifiés', desc: 'Mobile Money, virement, espèces — encaissez facilement' },
+    { icon: <AnimatedIcon name='ecoles' size={36} />, title: 'Multi-Écoles', desc: 'Gérez plusieurs établissements depuis un tableau de bord unique' },
+    { icon: <AnimatedIcon name='securite' size={36} />, title: 'Sécurité & Conformité', desc: 'Données protégées, conformes aux normes africaines' },
+    { icon: <AnimatedIcon name='statistiques' size={36} />, title: 'Analytique Avancée', desc: 'Tableaux de bord et rapports en temps réel' },
   ]
 
   return (
@@ -968,7 +969,7 @@ function HomeView() {
                     )}
                   </div>
                   <div className="p-6 sm:p-10 pt-10">
-                    <div className="text-base font-semibold tracking-tight mb-1" style={{ color: TEXT_PRIMARY }}>{school.name}</div>
+                    <div className="font-playfair text-base font-semibold tracking-tight mb-1" style={{ color: TEXT_PRIMARY }}>{school.name}</div>
                     <div className="text-[13px] flex items-center gap-1 mb-4" style={{ color: TEXT_MUTED_LUXE }}>
                       <MapPin size={12} /> {school.city} · {school.province}
                     </div>
@@ -1007,7 +1008,7 @@ function HomeView() {
         <div className="container-premium">
           <div className="text-center mb-10">
             <div className="edu-ornament mb-4"><span style={{ color: GOLD }}>►</span></div>
-            <h2 className="text-[26px] sm:text-[36px] font-extrabold tracking-tight mb-3" style={{ color: TEXT_PRIMARY }}>
+            <h2 className="font-playfair text-[26px] sm:text-[36px] font-bold tracking-tight mb-3" style={{ color: TEXT_PRIMARY }}>
               Les <GradientText className="inline-block" colors={['#f5a623', '#e8962d', '#d4860f']}>systèmes scolaires</GradientText> intégrés
             </h2>
             <p className="text-base max-w-[560px] mx-auto" style={{ color: TEXT_MUTED_LUXE }}>
@@ -1055,7 +1056,7 @@ function HomeView() {
           <div className="edu-ornament mb-4">
             <span style={{ color: GOLD }}>►</span>
           </div>
-          <h2 className="text-[26px] sm:text-[36px] font-extrabold tracking-tight mb-3" style={{ color: TEXT_PRIMARY }}>
+          <h2 className="font-playfair text-[26px] sm:text-[36px] font-bold tracking-tight mb-3" style={{ color: TEXT_PRIMARY }}>
             Pourquoi choisir <GradientText className="inline-block" colors={['#f5a623', '#e8962d', '#d4860f']}>Kelasi 360</GradientText>
           </h2>
           <p className="text-base max-w-[500px] mx-auto mb-12" style={{ color: TEXT_MUTED_LUXE }}>
@@ -1069,7 +1070,7 @@ function HomeView() {
                 <div className="edu-icon-gradient w-12 h-12 rounded-xl mb-5 group-hover:scale-110 transition-transform duration-300">
                   {feature.icon}
                 </div>
-                <h3 className="text-[17px] sm:text-[21px] font-bold mb-2" style={{ color: TEXT_PRIMARY }}>{feature.title}</h3>
+                <h3 className="font-playfair text-[17px] sm:text-[21px] font-semibold mb-2" style={{ color: TEXT_PRIMARY }}>{feature.title}</h3>
                 <p className="text-sm leading-relaxed" style={{ color: TEXT_MUTED_LUXE }}>{feature.desc}</p>
               </div>
               </StaggerItem>
@@ -2967,135 +2968,135 @@ function Sidebar({ desktopVisible = true, isMobileDevice = false }: { desktopVis
   type MenuItem = { icon: React.ReactNode; label: string; view: ViewType; badge?: number; tab?: 'BLACKLIST' | 'GREYLIST' | 'WHITELIST' }
   const menus: Record<string, MenuItem[]> = {
     SUPER_ADMIN_GLOBAL: [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-      { icon: <Building2 size={16} />, label: 'Écoles', view: 'schools' },
-      { icon: <UsersRound size={16} />, label: 'Personnel', view: 'personnel' as ViewType },
-      { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
-      { icon: <School size={16} />, label: 'Classes', view: 'classes' },
-      { icon: <BookOpen size={16} />, label: 'Notes', view: 'grades' },
-      { icon: <CreditCard size={16} />, label: 'Paiements', view: 'payments' },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
-      { icon: <CreditCard size={16} />, label: 'Config. Paiements', view: 'payment-config' as ViewType },
-      { icon: <DollarSign size={16} />, label: 'Tarifs', view: 'pricing' as ViewType },
-      { icon: <Globe size={16} />, label: 'Contrôle plateforme', view: 'platform-control' as ViewType },
-      { icon: <Building2 size={16} />, label: 'Entreprises', view: 'corporates' as ViewType },
-      { icon: <Mail size={16} />, label: 'Emails plateforme', view: 'platform-emails' as ViewType },
-      { icon: <ScrollText size={16} />, label: 'Journal d\u2019activité', view: 'activity-logs' as ViewType },
-      { icon: <CalendarCheck size={16} />, label: 'Liste de présence', view: 'attendance' as ViewType },
-      { icon: <Calendar size={16} />, label: 'Événements', view: 'events' as ViewType },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <PenTool size={16} />, label: 'Devoirs', view: 'homework' },
-      { icon: <ListChecks size={16} />, label: 'Passage de classe', view: 'class-passing' },
-      { icon: <FileText size={16} />, label: 'Bulletins', view: 'bulletin' },
-      { icon: <Megaphone size={16} />, label: 'Convocations', view: 'convocation' as ViewType },
-      { icon: <HeartPulse size={16} />, label: 'Service Médical', view: 'medical' as ViewType },
-      { icon: <Stethoscope size={16} />, label: 'Fiches Médicales', view: 'medical-records' as ViewType },
-      { icon: <QrCode size={16} />, label: 'QR Parents', view: 'parent-qr' as ViewType },
-      { icon: <Users size={16} />, label: 'Gestion des Parents', view: 'parents' as ViewType },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='ecoles' size={16} animateOnHover />, label: 'Écoles', view: 'schools' },
+      { icon: <AnimatedIcon name='personnel' size={16} animateOnHover />, label: 'Personnel', view: 'personnel' as ViewType },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Élèves', view: 'students' },
+      { icon: <AnimatedIcon name='classes' size={16} animateOnHover />, label: 'Classes', view: 'classes' },
+      { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Notes', view: 'grades' },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Paiements', view: 'payments' },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Config. Paiements', view: 'payment-config' as ViewType },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Tarifs', view: 'pricing' as ViewType },
+      { icon: <AnimatedIcon name='plateforme' size={16} animateOnHover />, label: 'Contrôle plateforme', view: 'platform-control' as ViewType },
+      { icon: <AnimatedIcon name='ecoles' size={16} animateOnHover />, label: 'Entreprises', view: 'corporates' as ViewType },
+      { icon: <AnimatedIcon name='email' size={16} animateOnHover />, label: 'Emails plateforme', view: 'platform-emails' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Journal d\u2019activité', view: 'activity-logs' as ViewType },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Liste de présence', view: 'attendance' as ViewType },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Événements', view: 'events' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='devoirs' size={16} animateOnHover />, label: 'Devoirs', view: 'homework' },
+      { icon: <AnimatedIcon name='diplomes' size={16} animateOnHover />, label: 'Passage de classe', view: 'class-passing' },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Bulletins', view: 'bulletin' },
+      { icon: <AnimatedIcon name='convocation' size={16} animateOnHover />, label: 'Convocations', view: 'convocation' as ViewType },
+      { icon: <AnimatedIcon name='service-medical' size={16} animateOnHover />, label: 'Service Médical', view: 'medical' as ViewType },
+      { icon: <AnimatedIcon name='fiches-medicales' size={16} animateOnHover />, label: 'Fiches Médicales', view: 'medical-records' as ViewType },
+      { icon: <AnimatedIcon name='qr-parents' size={16} animateOnHover />, label: 'QR Parents', view: 'parent-qr' as ViewType },
+      { icon: <AnimatedIcon name='parents' size={16} animateOnHover />, label: 'Gestion des Parents', view: 'parents' as ViewType },
       { icon: <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>, label: 'Connexion WhatsApp', view: 'whatsapp-config' as ViewType },
-      { icon: <Settings size={16} />, label: 'Paramètres', view: 'settings' as ViewType },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='parametres' size={16} animateOnHover />, label: 'Paramètres', view: 'settings' as ViewType },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
     SCHOOL_ADMIN: [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-      { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
-      { icon: <School size={16} />, label: 'Classes', view: 'classes' },
-      { icon: <UsersRound size={16} />, label: 'Personnel', view: 'personnel' as ViewType },
-      { icon: <CreditCard size={16} />, label: 'Paiements', view: 'payments' },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
-      { icon: <CreditCard size={16} />, label: 'Config. Paiements', view: 'payment-config' as ViewType },
-      { icon: <Shield size={16} />, label: 'Discipline', view: 'discipline' },
-      { icon: <CalendarCheck size={16} />, label: 'Liste de présence', view: 'attendance' as ViewType },
-      { icon: <Megaphone size={16} />, label: 'Convocations', view: 'convocation' },
-      { icon: <BookOpen size={16} />, label: 'Notes', view: 'grades' },
-      { icon: <FileText size={16} />, label: 'Bulletins', view: 'bulletin' },
-      { icon: <ListChecks size={16} />, label: 'Passage de classe', view: 'class-passing' },
-      { icon: <HeartPulse size={16} />, label: 'Service Médical', view: 'medical' as ViewType },
-      { icon: <Stethoscope size={16} />, label: 'Fiches Médicales', view: 'medical-records' as ViewType },
-      { icon: <Calendar size={16} />, label: 'Événements', view: 'events' as ViewType },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <Crown size={16} />, label: 'Mon Abonnement', view: 'my-subscription' as ViewType },
-      { icon: <QrCode size={16} />, label: 'QR Parents', view: 'parent-qr' as ViewType },
-      { icon: <Users size={16} />, label: 'Gestion des Parents', view: 'parents' as ViewType },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Élèves', view: 'students' },
+      { icon: <AnimatedIcon name='classes' size={16} animateOnHover />, label: 'Classes', view: 'classes' },
+      { icon: <AnimatedIcon name='personnel' size={16} animateOnHover />, label: 'Personnel', view: 'personnel' as ViewType },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Paiements', view: 'payments' },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Config. Paiements', view: 'payment-config' as ViewType },
+      { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Discipline', view: 'discipline' },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Liste de présence', view: 'attendance' as ViewType },
+      { icon: <AnimatedIcon name='convocation' size={16} animateOnHover />, label: 'Convocations', view: 'convocation' },
+      { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Notes', view: 'grades' },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Bulletins', view: 'bulletin' },
+      { icon: <AnimatedIcon name='diplomes' size={16} animateOnHover />, label: 'Passage de classe', view: 'class-passing' },
+      { icon: <AnimatedIcon name='service-medical' size={16} animateOnHover />, label: 'Service Médical', view: 'medical' as ViewType },
+      { icon: <AnimatedIcon name='fiches-medicales' size={16} animateOnHover />, label: 'Fiches Médicales', view: 'medical-records' as ViewType },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Événements', view: 'events' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='abonnement' size={16} animateOnHover />, label: 'Mon Abonnement', view: 'my-subscription' as ViewType },
+      { icon: <AnimatedIcon name='qr-parents' size={16} animateOnHover />, label: 'QR Parents', view: 'parent-qr' as ViewType },
+      { icon: <AnimatedIcon name='parents' size={16} animateOnHover />, label: 'Gestion des Parents', view: 'parents' as ViewType },
       { icon: <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>, label: 'Connexion WhatsApp', view: 'whatsapp-config' as ViewType },
-      { icon: <Settings size={16} />, label: 'Paramètres', view: 'settings' as ViewType },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='parametres' size={16} animateOnHover />, label: 'Paramètres', view: 'settings' as ViewType },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
     SECRETARY: [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-      { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
-      { icon: <BookOpen size={16} />, label: 'Classes', view: 'classes' as ViewType },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Élèves', view: 'students' },
+      { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Classes', view: 'classes' as ViewType },
       // Compte secrétaire : ni Convocations, ni Enregistrer paiement, ni
       // Passage de classe (caisse et direction couvrent ces environnements).
-      { icon: <Shield size={16} />, label: 'Discipline', view: 'discipline' },
+      { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Discipline', view: 'discipline' },
       // Situation financière retirée du secrétaire (demande produit : la caisse
       // et la direction couvrent l'analyse ; menu allégé).
-      { icon: <CalendarDays size={16} />, label: 'Événements', view: 'events' as ViewType },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
-      { icon: <QrCode size={16} />, label: 'QR Parents', view: 'parent-qr' as ViewType },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Événements', view: 'events' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='qr-parents' size={16} animateOnHover />, label: 'QR Parents', view: 'parent-qr' as ViewType },
       // « Paramètres » retiré pour le secrétaire : ce compte n'a plus AUCUN
       // accès aux paramètres de l'école (décision produit, gardé aussi côté API).
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
     CASHIER: [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
       // La caisse ne voit QUE son environnement financier — aucune vue discipline.
-      { icon: <CreditCard size={16} />, label: 'Enregistrer paiement', view: 'payments' },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
-      { icon: <AlertTriangle size={16} />, label: 'Dettes', view: 'debts' as ViewType },
-      { icon: <BarChart3 size={16} />, label: 'Situation financière', view: 'finance' as ViewType },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Enregistrer paiement', view: 'payments' },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='depenses' size={16} animateOnHover />, label: 'Dettes', view: 'debts' as ViewType },
+      { icon: <AnimatedIcon name='statistiques' size={16} animateOnHover />, label: 'Situation financière', view: 'finance' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
     PARENT: [
-      { icon: <Users size={16} />, label: 'Mes enfants', view: 'dashboard' },
-      { icon: <BookOpen size={16} />, label: 'Notes', view: 'grades' },
-      { icon: <FileText size={16} />, label: 'Bulletins', view: 'bulletin' },
-      { icon: <Megaphone size={16} />, label: 'Convocations', view: 'convocation' },
-      { icon: <CreditCard size={16} />, label: 'Payer en ligne', view: 'online-payment' as ViewType },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Mes enfants', view: 'dashboard' },
+      { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Notes', view: 'grades' },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Bulletins', view: 'bulletin' },
+      { icon: <AnimatedIcon name='convocation' size={16} animateOnHover />, label: 'Convocations', view: 'convocation' },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Payer en ligne', view: 'online-payment' as ViewType },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
       // Les 3 listes (Noire/Grise/Blanche) sont désormais des onglets INTERNES
       // de la page Discipline — une seule entrée de menu.
-      { icon: <Shield size={16} />, label: 'Discipline', view: 'discipline' },
-      { icon: <PenTool size={16} />, label: 'Devoirs', view: 'homework' },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <Star size={16} />, label: 'Avis école', view: 'school-reviews' as ViewType },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Discipline', view: 'discipline' },
+      { icon: <AnimatedIcon name='devoirs' size={16} animateOnHover />, label: 'Devoirs', view: 'homework' },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='avis' size={16} animateOnHover />, label: 'Avis école', view: 'school-reviews' as ViewType },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
     TEACHER: [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-      { icon: <School size={16} />, label: 'Mes Classes', view: 'classes' },
-      { icon: <BookOpen size={16} />, label: 'Notes', view: 'grades' },
-      { icon: <Shield size={16} />, label: 'Conduite', view: 'conduct' as ViewType },
-      { icon: <PenTool size={16} />, label: 'Devoirs', view: 'homework' },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='classes' size={16} animateOnHover />, label: 'Mes Classes', view: 'classes' },
+      { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Notes', view: 'grades' },
+      { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Conduite', view: 'conduct' as ViewType },
+      { icon: <AnimatedIcon name='devoirs' size={16} animateOnHover />, label: 'Devoirs', view: 'homework' },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
 HEAD_TEACHER: [
-  { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-  { icon: <School size={16} />, label: 'Ma Classe', view: 'classes' },
-  { icon: <BookOpen size={16} />, label: 'Notes reçues', view: 'grades' },
-  { icon: <Shield size={16} />, label: 'Conduite', view: 'conduct' as ViewType },
-  { icon: <PenTool size={16} />, label: 'Devoirs', view: 'homework' },
-  { icon: <FileText size={16} />, label: 'Bulletins', view: 'bulletin' },
-  { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-  { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-  { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+  { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+  { icon: <AnimatedIcon name='classes' size={16} animateOnHover />, label: 'Ma Classe', view: 'classes' },
+  { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Notes reçues', view: 'grades' },
+  { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Conduite', view: 'conduct' as ViewType },
+  { icon: <AnimatedIcon name='devoirs' size={16} animateOnHover />, label: 'Devoirs', view: 'homework' },
+  { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Bulletins', view: 'bulletin' },
+  { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+  { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+  { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
 ],
     MEDICAL: [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard Médical', view: 'dashboard' },
-      { icon: <HeartPulse size={16} />, label: 'Santé & Infirmerie', view: 'medical' as ViewType },
-      { icon: <Stethoscope size={16} />, label: 'Fiches Médicales', view: 'medical-records' as ViewType },
-      { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard Médical', view: 'dashboard' },
+      { icon: <AnimatedIcon name='service-medical' size={16} animateOnHover />, label: 'Santé & Infirmerie', view: 'medical' as ViewType },
+      { icon: <AnimatedIcon name='fiches-medicales' size={16} animateOnHover />, label: 'Fiches Médicales', view: 'medical-records' as ViewType },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Élèves', view: 'students' },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ],
   }
 
@@ -3106,12 +3107,12 @@ HEAD_TEACHER: [
   // ── Comptes HORS école (structurellement différents) ──
   // Corporate : le client voit TOUTES ses écoles agrégées (pas de dashboard école).
   menus.CORPORATE_ADMIN = [
-    { icon: <Building2 size={16} />, label: 'Espace Corporate', view: 'corporate' as ViewType },
-    { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
+    { icon: <AnimatedIcon name='ecoles' size={16} animateOnHover />, label: 'Espace Corporate', view: 'corporate' as ViewType },
+    { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
   ]
   // Support client Kelasi 360 : file de tickets + agent IA (accomplit les tâches avec les corporates).
   menus.SUPPORT_AGENT = [
-    { icon: <Headset size={16} />, label: 'Support client', view: 'support' },
+    { icon: <AnimatedIcon name='support' size={16} animateOnHover />, label: 'Support client', view: 'support' },
   ]
 
   let menuItems: MenuItem[] = menus[userRole || ''] || menus.SECRETARY
@@ -3119,7 +3120,7 @@ HEAD_TEACHER: [
   // Support : commun à TOUS les comptes (inséré avant « Mon profil »).
   // La documentation vit sur la landing publique (plus d'onglet in-app).
   const COMMON_MENU_ITEMS: MenuItem[] = [
-    { icon: <LifeBuoy size={16} />, label: 'Support', view: 'support' },
+    { icon: <AnimatedIcon name='support' size={16} animateOnHover />, label: 'Support', view: 'support' },
   ]
   {
     const withoutCommon = menuItems.filter(i => i.view !== 'support')
@@ -3155,21 +3156,21 @@ HEAD_TEACHER: [
   // (SCHOOL_ADMIN). Le secrétaire ne le voit JAMAIS (aucun forfait).
   if (isFreemium && (directionRoles.includes(userRole as UserRole) || userRole === 'SECRETARY' || userRole === 'SCHOOL_ADMIN')) {
     menuItems = [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-      { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
-      { icon: <BookOpen size={16} />, label: 'Classes', view: 'classes' as ViewType },
-      { icon: <CreditCard size={16} />, label: 'Enregistrer paiement', view: 'payments' },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Élèves', view: 'students' },
+      { icon: <AnimatedIcon name='evaluations' size={16} animateOnHover />, label: 'Classes', view: 'classes' as ViewType },
+      { icon: <AnimatedIcon name='paiements' size={16} animateOnHover />, label: 'Enregistrer paiement', view: 'payments' },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ]
     if (userRole === 'SCHOOL_ADMIN') {
       // L'admin créateur garde accès aux Paramètres (onglet Photos : 1 photo
       // en FREEMIUM) et aux Événements (visibles sur la page publique de
       // l'école dès la création) — les deux fonctionnalités publiques du forfait.
       menuItems.push(
-        { icon: <Calendar size={16} />, label: 'Événements', view: 'events' as ViewType },
-        { icon: <Settings size={16} />, label: 'Paramètres', view: 'settings' as ViewType },
-        { icon: <Crown size={16} />, label: 'Mon Abonnement', view: 'my-subscription' as ViewType },
+        { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Événements', view: 'events' as ViewType },
+        { icon: <AnimatedIcon name='parametres' size={16} animateOnHover />, label: 'Paramètres', view: 'settings' as ViewType },
+        { icon: <AnimatedIcon name='abonnement' size={16} animateOnHover />, label: 'Mon Abonnement', view: 'my-subscription' as ViewType },
       )
     }
   } else if (directionRoles.includes(userRole as UserRole)) {
@@ -3177,28 +3178,28 @@ HEAD_TEACHER: [
     // paramètres de l'école ; son cycle est imposé par son rôle (pas de choix).
     // La direction VOIT la discipline (listes) en lecture/gestion.
     menuItems = [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
-      { icon: <Users size={16} />, label: 'Élèves', view: 'students' },
-      { icon: <School size={16} />, label: 'Classes', view: 'classes' },
-      { icon: <Shield size={16} />, label: 'Discipline', view: 'discipline' },
-      { icon: <CheckCircle size={16} />, label: 'Vérification', view: 'payment-verification' as ViewType },
-      { icon: <Megaphone size={16} />, label: 'Convocation', view: 'convocation' },
-      { icon: <Calendar size={16} />, label: 'Événements', view: 'events' as ViewType },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='eleves' size={16} animateOnHover />, label: 'Élèves', view: 'students' },
+      { icon: <AnimatedIcon name='classes' size={16} animateOnHover />, label: 'Classes', view: 'classes' },
+      { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Discipline', view: 'discipline' },
+      { icon: <AnimatedIcon name='verification' size={16} animateOnHover />, label: 'Vérification', view: 'payment-verification' as ViewType },
+      { icon: <AnimatedIcon name='convocation' size={16} animateOnHover />, label: 'Convocation', view: 'convocation' },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Événements', view: 'events' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ]
   }
 
   if (disciplineRoles.includes(userRole as UserRole)) {
     menuItems = [
-      { icon: <LayoutDashboard size={16} />, label: 'Dashboard', view: 'dashboard' },
+      { icon: <AnimatedIcon name='tableau-de-bord' size={16} animateOnHover />, label: 'Dashboard', view: 'dashboard' },
       // Les 3 listes sont des onglets internes de la page Discipline.
-      { icon: <Shield size={16} />, label: 'Discipline', view: 'discipline' },
-      { icon: <CalendarCheck size={16} />, label: 'Liste de présence', view: 'attendance' as ViewType },
-      { icon: <ClipboardList size={16} />, label: 'Rapports', view: 'reports' as ViewType },
-      { icon: <MessageSquare size={16} />, label: 'Communications', view: 'communications' },
-      { icon: <UserCircle size={16} />, label: 'Mon profil', view: 'profile' },
+      { icon: <AnimatedIcon name='securite' size={16} animateOnHover />, label: 'Discipline', view: 'discipline' },
+      { icon: <AnimatedIcon name='calendrier' size={16} animateOnHover />, label: 'Liste de présence', view: 'attendance' as ViewType },
+      { icon: <AnimatedIcon name='documents' size={16} animateOnHover />, label: 'Rapports', view: 'reports' as ViewType },
+      { icon: <AnimatedIcon name='messagerie' size={16} animateOnHover />, label: 'Communications', view: 'communications' },
+      { icon: <AnimatedIcon name='profil' size={16} animateOnHover />, label: 'Mon profil', view: 'profile' },
     ]
   }
 
@@ -5128,7 +5129,7 @@ function WhatsAppConfigView() {
     setPairExpired(false)
     setPairExpiresAt(null)
     const steps = [
-      'Démarrage du client WhatsApp (natsu-baileys-v10)...',
+      'Démarrage du client WhatsApp...',
       'Chargement de WhatsApp Web...',
       'Génération du code de parrainage...',
     ]
@@ -5942,6 +5943,7 @@ function ClassesView() {
 // Logos officiels des passerelles (canonique : GATEWAY_INFO.logo dans
 // src/lib/payment-gateway.ts, servis depuis /public/logos/payment).
 const GATEWAY_SVG_LOGOS: Record<string, string> = {
+  MONEROO: '/logos/payment/moneroo.svg',
   VISA: '/logos/payment/visa.svg',
   MASTERCARD: '/logos/payment/mastercard.svg',
   FLUTTERWAVE: '/logos/payment/flutterwave.png',

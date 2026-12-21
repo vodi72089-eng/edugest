@@ -126,3 +126,12 @@ list_users_tmp.js
 set-token.ps1
 scripts/tmp-*
 scripts/list-users-tmp.js
+
+# Rust (moteur de permissions) - cibles de compilation
+rust/target/
+
+# BAILYS WhatsApp - artefacts de deploiement et secrets locaux
+mini-services/whatsapp-server/dist/
+mini-services/whatsapp-server/pterodactyl/*/index.mjs
+mini-services/whatsapp-server/pterodactyl/*.zip
+mini-services/whatsapp-server/pterodactyl/**/.api-key.txt

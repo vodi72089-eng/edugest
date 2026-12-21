@@ -6,7 +6,7 @@
 **Contrat de lecture** : chaque bug listé est **confirmé par lecture du code** (fichier:ligne cités ci-dessous). Les pistes non prouvées sont isolées en §7.
 
 > ✅ **État au 10/10/2026 — corrections appliquées** : 6/6 CRITIQUE, 19/20 ÉLEVÉ, 19/35 MOYEN sur 47 fichiers. Détail, changements de comportement et reste à faire : [`CORRECTIONS.md`](CORRECTIONS.md).
-> **Vérifié en exécution** : `next build` **exit 0** (161 routes), suite de sécurité du projet **31/31**, smoke test navigateur **6/6 vues** sans erreur de hooks, `tsc` 0 erreur dans `src/`, ESLint 71 → 20 messages (0 `rules-of-hooks`).
+> **Vérifié en exécution** : `next build` **exit 0** (161 routes), suite de sécurité du projet **31/31**, suite de vérification des correctifs **30/30** (scénarios métier : webhook devise, rejeu, renouvellement, paywall, IDOR, passkey, frais, cycle…), smoke test navigateur **6/6 vues** sans erreur de hooks, `tsc` 0 erreur dans `src/`, ESLint 71 → 20 messages (0 `rules-of-hooks`). Le test d'exécution a rattrapé un correctif incomplet de BUG-2, depuis corrigé.
 
 ---
 
