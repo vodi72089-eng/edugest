@@ -111,7 +111,7 @@ export const animatedIcons: readonly AnimatedIconDef[] = Object.entries(ENTRIES)
     name: name as AnimatedIconName,
     label,
     category,
-    gif: `/icons/animated/${name}.gif`,
+    gif: `/icons/animated/${name}.webp`,
     png: `/icons/animated/${name}.png`,
     source: `${FLATICON_BASE}${flaticonId}`,
     flaticonId,

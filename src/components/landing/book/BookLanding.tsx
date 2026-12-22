@@ -1,6 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { ReactNode, RefObject } from 'react'
 import gsap from 'gsap'
 import {
@@ -11,6 +18,9 @@ import {
   Play,
   ChevronDown,
   RotateCcw,
+  Palette,
+  Volume2,
+  Square,
 } from 'lucide-react'
 import { useEduGestStore } from '@/lib/store'
 import type { SchoolData } from '@/lib/types'
@@ -30,6 +40,17 @@ import { FlagIcon } from '@/components/FlagIcon'
 import SystemParcoursExplorer from '@/components/views/SystemParcoursExplorer'
 import { AnimatedCounter } from '@/components/animated'
 import BookStage from './BookStage'
+import HeroReader from './HeroReader'
+import {
+  AmbientScore,
+  NARRATION,
+  SPEECH_PITCH,
+  SPEECH_RATE,
+  estimateSpeechMs,
+  pickFrenchVoice,
+  splitForSpeech,
+  waitForFrenchVoice,
+} from './narration'
 import {
   createSequence,
   loadSeqMeta,
@@ -52,6 +73,48 @@ import {
  * ────────────────────────────────────────────────────────────────────────── */
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+
+/* ── Thème de la landing : ivoire (défaut) ou ancien thème sombre ──────────
+ * Lu directement depuis localStorage via useSyncExternalStore : le serveur
+ * rend toujours « ivoire », puis React bascule sur la valeur mémorisée après
+ * hydratation — sans setState dans un effet ni flash de rendu en cascade. */
+
+type BookTheme = 'ivoire' | 'ancien'
+const THEME_KEY = 'kelasi-book-theme'
+const themeListeners = new Set<() => void>()
+
+function subscribeTheme(onChange: () => void) {
+  themeListeners.add(onChange)
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === THEME_KEY) onChange()
+  }
+  window.addEventListener('storage', onStorage)
+  return () => {
+    themeListeners.delete(onChange)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+function getThemeSnapshot(): BookTheme {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === 'ancien'
+      ? 'ancien'
+      : 'ivoire'
+  } catch {
+    return 'ivoire'
+  }
+}
+
+const getServerThemeSnapshot = (): BookTheme => 'ivoire'
+
+function setStoredTheme(next: BookTheme) {
+  try {
+    window.localStorage.setItem(THEME_KEY, next)
+  } catch {
+    /* stockage indisponible : la bascule reste valable pour la session */
+  }
+  themeListeners.forEach((notify) => notify())
+}
 
 function prefersReduced() {
   return (
@@ -414,28 +477,262 @@ export default function BookLanding({
   const filmBtnRef = useRef<HTMLButtonElement>(null)
   const closeFilm = useCallback(() => setFilmOpen(false), [])
 
-  /* ── Hero : livre Blender scrubbé + parallaxe pointeur + entrée GSAP ────── */
+  /* ── Thème de la landing : ivoire (défaut) ou ancien thème sombre ───────── */
 
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot,
+  )
+  const toggleTheme = useCallback(() => {
+    setStoredTheme(getThemeSnapshot() === 'ivoire' ? 'ancien' : 'ivoire')
+  }, [])
+
+  /* ── Lecture vocale du livre + musique douce (bouton « Lire le livre ») ──── */
+
+  const [reading, setReading] = useState(false)
+  const [readLabel, setReadLabel] = useState('')
+  const narrRef = useRef<{
+    score: AmbientScore
+    timer: number
+    watch: number
+    utter: SpeechSynthesisUtterance | null
+  } | null>(null)
+
+  /* ── Hero : ouverture du livre puis lecteur feuilletable ────────────────── */
+
+  const [heroOpen, setHeroOpen] = useState(false)
   const heroRef = useRef<HTMLElement>(null)
   const heroStageRef = useRef<HTMLDivElement>(null)
   const heroParallaxRef = useRef<HTMLDivElement>(null)
   const heroCanvasRef = useRef<HTMLCanvasElement>(null)
   const heroPosterRef = useRef<HTMLImageElement>(null)
+  const heroOpenerRef = useRef<HTMLDivElement>(null)
+  const heroOpenerCanvasRef = useRef<HTMLCanvasElement>(null)
+  const heroHitRef = useRef<HTMLButtonElement>(null)
+  const heroApiRef = useRef<{ open: () => void; reset: () => void } | null>(
+    null,
+  )
+  const closeHeroReader = useCallback(() => {
+    heroApiRef.current?.reset()
+    setHeroOpen(false)
+    heroHitRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  const stopNarration = useCallback(() => {
+    const session = narrRef.current
+    narrRef.current = null
+    if (session) {
+      window.clearTimeout(session.timer)
+      window.clearTimeout(session.watch)
+      session.utter = null
+      session.score.stop()
+    }
+    try {
+      window.speechSynthesis?.cancel()
+    } catch {
+      /* synthèse vocale indisponible */
+    }
+    window.dispatchEvent(
+      new CustomEvent('kelasi:narrate-end', { detail: {} }),
+    )
+    setReading(false)
+    setReadLabel('')
+  }, [])
+
+  const startNarration = useCallback(() => {
+    if (typeof window === 'undefined') return
+    const synth = window.speechSynthesis
+    if (!synth) return
+    // La lecture guidée a lieu sur la scène du livre (#livre) : si le lecteur
+    // du hero est ouvert, on le referme et on amène l'auditeur au livre.
+    if (heroOpen) {
+      closeHeroReader()
+      window.setTimeout(() => scrollToId('livre'), 60)
+    }
+    try {
+      synth.cancel()
+    } catch {
+      /* synthèse vocale indisponible */
+    }
+    const score = new AmbientScore()
+    score.start()
+    const session = {
+      score,
+      timer: 0,
+      watch: 0,
+      utter: null as SpeechSynthesisUtterance | null,
+    }
+    narrRef.current = session
+    setReading(true)
+    let voice: SpeechSynthesisVoice | null = null
+    const emit = (name: string, detail: Record<string, unknown>) => {
+      window.dispatchEvent(new CustomEvent(name, { detail }))
+    }
+
+    const alive = () => narrRef.current === session
+
+    const finish = () => {
+      if (!alive()) return
+      session.timer = window.setTimeout(() => {
+        if (!alive()) return
+        narrRef.current = null
+        session.score.stop()
+        emit('kelasi:narrate-end', {})
+        setReading(false)
+        setReadLabel('')
+      }, 900)
+    }
+
+    const speakChunks = (
+      chapterIndex: number,
+      chapterSpread: number,
+      chunks: string[],
+      ratios: Array<{ start: number; end: number }>,
+      chunkIndex: number,
+    ) => {
+      if (!alive()) return
+      if (chunkIndex >= chunks.length) {
+        session.timer = window.setTimeout(
+          () => speakChapter(chapterIndex + 1),
+          420,
+        )
+        return
+      }
+      const text = chunks[chunkIndex]
+      const ratio = ratios[chunkIndex] ?? { start: 0, end: 1 }
+      const durationMs = estimateSpeechMs(text)
+      // Le stylo et l'écriture des mots suivent la phrase prononcée.
+      emit('kelasi:narrate-chunk', {
+        spread: chapterSpread,
+        ratioStart: ratio.start,
+        ratioEnd: ratio.end,
+        durationMs,
+        text,
+      })
+      if (!voice) voice = pickFrenchVoice(synth)
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = 'fr-FR'
+      if (voice) utterance.voice = voice
+      utterance.rate = SPEECH_RATE
+      utterance.pitch = SPEECH_PITCH
+      utterance.volume = 1
+      session.utter = utterance
+
+      let done = false
+      const next = () => {
+        if (done) return
+        done = true
+        window.clearTimeout(session.watch)
+        if (!alive()) return
+        speakChunks(chapterIndex, chapterSpread, chunks, ratios, chunkIndex + 1)
+      }
+      utterance.onend = next
+      utterance.onerror = (ev) => {
+        if (ev.error === 'interrupted' || ev.error === 'canceled') return
+        // Voix indisponible : on garde le rythme de lecture pour la musique.
+        window.clearTimeout(session.watch)
+        session.watch = window.setTimeout(next, durationMs + 250)
+      }
+      // Garde-fou : certains navigateurs n'émettent jamais « end ».
+      window.clearTimeout(session.watch)
+      session.watch = window.setTimeout(
+        next,
+        Math.min(30000, 3500 + text.length * 110),
+      )
+      try {
+        synth.speak(utterance)
+      } catch {
+        next()
+      }
+    }
+
+    const speakChapter = (chapterIndex: number) => {
+      if (!alive()) return
+      if (chapterIndex >= NARRATION.length) {
+        finish()
+        return
+      }
+      const chapter = NARRATION[chapterIndex]
+      setReadLabel(chapter.label)
+      emit('kelasi:narrate-spread', { spread: chapter.spread })
+      window.dispatchEvent(
+        new CustomEvent('kelasi:narrate-start', {
+          detail: { spread: chapter.spread },
+        }),
+      )
+      const chunks = chapter.paragraphs.flatMap(splitForSpeech)
+      const total = chunks.reduce((sum, c) => sum + c.length, 0) || 1
+      let cursor = 0
+      const ratios = chunks.map((c) => {
+        const start = cursor / total
+        cursor += c.length
+        return { start, end: cursor / total }
+      })
+      speakChunks(chapterIndex, chapter.spread, chunks, ratios, 0)
+    }
+
+    // Les voix du navigateur arrivent parfois après le clic : on les attend
+    // un court instant pour choisir la plus naturelle, puis on lit.
+    let started = false
+    const begin = (v: SpeechSynthesisVoice | null) => {
+      if (started || !alive()) return
+      started = true
+      if (v) voice = v
+      if (!voice) voice = pickFrenchVoice(synth)
+      speakChapter(0)
+    }
+    // waitForFrenchVoice résout tout de suite si les voix sont déjà là,
+    // sinon dès qu'elles arrivent (ou après 900 ms au plus tard).
+    void waitForFrenchVoice(synth, 900).then((v) => begin(v))
+  }, [closeHeroReader, heroOpen])
+
+  const toggleReading = useCallback(() => {
+    if (narrRef.current) stopNarration()
+    else startNarration()
+  }, [startNarration, stopNarration])
+
+  useEffect(
+    () => () => {
+      const session = narrRef.current
+      narrRef.current = null
+      if (session) {
+        window.clearTimeout(session.timer)
+        window.clearTimeout(session.watch)
+        session.score.stop()
+      }
+      try {
+        window.speechSynthesis?.cancel()
+      } catch {
+        /* synthèse vocale indisponible */
+      }
+    },
+    [],
+  )
+
+  /* ── Hero : livre fermé, clic → séquence d'ouverture → lecteur ─────────── */
 
   useEffect(() => {
     const hero = heroRef.current
     const stage = heroStageRef.current
-    const parallax = heroParallaxRef.current
     const canvas = heroCanvasRef.current
     const poster = heroPosterRef.current
-    if (!hero || !stage || !parallax || !canvas) return
+    const opener = heroOpenerRef.current
+    const openerCanvas = heroOpenerCanvasRef.current
+    if (!hero || !stage || !canvas || !opener || !openerCanvas) return
 
     const reduce = prefersReduced()
     let cancelled = false
     let seq: Sequence | null = null
+    let openSeq: Sequence | null = null
     let meta: SeqMeta | null = null
+    let openMeta: SeqMeta | null = null
     let raf = 0
     let queued = false
+    let opening = false
+    let bootOpen: number | null = null
+    const openState = { p: 0 }
+    let openTween: gsap.core.Tween | null = null
 
     const ctx = gsap.context(() => {
       if (reduce) return
@@ -458,61 +755,68 @@ export default function BookLanding({
 
     function drawForScroll() {
       queued = false
-      if (!seq || !meta || reduce) return
+      if (!seq || !meta || reduce || opening) return
       const h = hero!.offsetHeight || window.innerHeight
       const p = clamp01(window.scrollY / (h * 0.85))
       seq.draw(p * (meta.frames - 1))
     }
 
     function onScroll() {
-      if (queued) return
+      if (queued || opening) return
       queued = true
       raf = requestAnimationFrame(drawForScroll)
     }
 
-    let listeners: (() => void) | null = null
-    if (!reduce) {
-      const rotY = gsap.quickTo(parallax, 'rotationY', {
-        duration: 0.8,
-        ease: 'power3.out',
-      })
-      const rotX = gsap.quickTo(parallax, 'rotationX', {
-        duration: 0.8,
-        ease: 'power3.out',
-      })
-      const movX = gsap.quickTo(parallax, 'x', {
-        duration: 0.9,
-        ease: 'power3.out',
-      })
-      const movY = gsap.quickTo(parallax, 'y', {
-        duration: 0.9,
-        ease: 'power3.out',
-      })
-      const onMove = (e: PointerEvent) => {
-        if (e.pointerType === 'touch') return
-        const r = hero!.getBoundingClientRect()
-        const nx = (e.clientX - r.left) / r.width - 0.5
-        const ny = (e.clientY - r.top) / r.height - 0.5
-        rotY(nx * 16)
-        rotX(-ny * 10)
-        movX(nx * 18)
-        movY(ny * 12)
+    /* Clic sur le livre : la couverture s'ouvre (séquence 1024p « open »),
+       puis le lecteur HTML prend le relais pour feuilletter les pages. */
+    const openBook = () => {
+      if (opening) return
+      if (reduce || !openSeq || !openMeta) {
+        setHeroOpen(true)
+        return
       }
-      const onLeave = () => {
-        rotY(0)
-        rotX(0)
-        movX(0)
-        movY(0)
-      }
-      hero.addEventListener('pointermove', onMove)
-      hero.addEventListener('pointerleave', onLeave)
-      window.addEventListener('scroll', onScroll, { passive: true })
-      listeners = () => {
-        hero.removeEventListener('pointermove', onMove)
-        hero.removeEventListener('pointerleave', onLeave)
-        window.removeEventListener('scroll', onScroll)
-      }
+      opening = true
+      stage.classList.add('is-opening')
+      gsap.killTweensOf(opener)
+      gsap.set(opener, { opacity: 1 })
+      openSeq.draw(0)
+      openState.p = 0
+      openTween = gsap.to(openState, {
+        p: 1,
+        duration: 1.08,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          if (openSeq && openMeta) {
+            openSeq.draw(openState.p * (openMeta.frames - 1))
+          }
+        },
+        onComplete: () => {
+          opening = false
+          stage.classList.remove('is-opening')
+          setHeroOpen(true)
+        },
+      })
     }
+
+    /* Fermeture du lecteur : on revient au livre fermé du hero. */
+    const resetBook = () => {
+      openTween?.kill()
+      openTween = null
+      opening = false
+      stage.classList.remove('is-opening')
+      gsap.killTweensOf(opener)
+      gsap.to(opener, {
+        opacity: 0,
+        duration: reduce ? 0 : 0.32,
+        ease: 'power2.out',
+      })
+      openState.p = 0
+      openSeq?.draw(0)
+      drawForScroll()
+    }
+
+    heroApiRef.current = { open: openBook, reset: resetBook }
+    window.addEventListener('scroll', onScroll, { passive: true })
 
     ;(async () => {
       const all = await getMeta()
@@ -523,21 +827,95 @@ export default function BookLanding({
       })
       if (reduce) seq.draw(meta.frames - 1)
       else drawForScroll()
+      // La séquence d'ouverture (couverture → double page) est préchargée en
+      // arrière-plan pour que le premier clic soit instantané.
+      bootOpen = window.setTimeout(() => {
+        bootOpen = null
+        if (cancelled) return
+        openMeta = all.open
+        openSeq = createSequence('open', openMeta, openerCanvas)
+      }, 650)
     })()
 
     return () => {
       cancelled = true
-      listeners?.()
+      if (bootOpen !== null) window.clearTimeout(bootOpen)
+      window.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(raf)
+      openTween?.kill()
+      gsap.killTweensOf(opener)
       ctx.revert()
       seq?.destroy()
+      openSeq?.destroy()
+      heroApiRef.current = null
     }
   }, [])
 
   /* ── Rendu ──────────────────────────────────────────────────────────────── */
 
   return (
-    <div className="bl-root">
+    <div className="bl-root" data-bl-theme={theme}>
+      <div className="bl-topbar">
+        <button
+          type="button"
+          className={`bl-read-toggle${reading ? ' is-reading' : ''}`}
+          onClick={toggleReading}
+          aria-pressed={reading}
+          aria-label={
+            reading
+              ? 'Arrêter la lecture vocale du livre'
+              : 'Lire le livre à voix haute avec une musique douce'
+          }
+          title={
+            reading
+              ? 'Arrêter la lecture'
+              : 'Écouter le livre : voix et musique douce'
+          }
+        >
+          {reading ? (
+            <>
+              <span className="bl-read-toggle__bars" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="bl-read-toggle__label" aria-live="polite">
+                {readLabel || 'Lecture en cours'}
+              </span>
+              <Square
+                size={11}
+                aria-hidden="true"
+                className="bl-read-toggle__stop"
+              />
+            </>
+          ) : (
+            <>
+              <Volume2 size={15} aria-hidden="true" />
+              <span>Lire le livre</span>
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          className="bl-theme-toggle"
+          onClick={toggleTheme}
+          aria-pressed={theme === 'ancien'}
+          aria-label={
+            theme === 'ivoire'
+              ? 'Passer au thème noir'
+              : 'Passer au thème blanc'
+          }
+          title={
+            theme === 'ivoire'
+              ? 'Passer au thème noir'
+              : 'Passer au thème blanc'
+          }
+        >
+          <Palette size={15} aria-hidden="true" />
+          <span>{theme === 'ivoire' ? 'Thème noir' : 'Thème blanc'}</span>
+        </button>
+      </div>
+
       {/* ===== NAVIGATION ===== */}
       <header className="bl-nav">
         <div className="container-premium bl-nav__inner">
@@ -586,7 +964,6 @@ export default function BookLanding({
 
       {/* ===== HERO ===== */}
       <section className="bl-hero" ref={heroRef} aria-labelledby="bl-hero-title">
-        <div className="bl-hero__glow" aria-hidden="true" />
         <div className="bl-hero__grain" aria-hidden="true" />
 
         <div className="container-premium bl-hero__grid">
@@ -646,23 +1023,39 @@ export default function BookLanding({
             </dl>
           </div>
 
-          <div
-            className="bl-hero__stage"
-            ref={heroStageRef}
-            aria-hidden="true"
-          >
-            <div className="bl-hero__halo" />
+          <div className="bl-hero__stage" ref={heroStageRef}>
             <div className="bl-hero__parallax" ref={heroParallaxRef}>
               <img
                 ref={heroPosterRef}
                 className="bl-hero__poster"
-                src="/book/hero-poster.webp"
+                src="/book/hero-poster-1024.webp"
                 alt=""
                 draggable={false}
               />
               <canvas ref={heroCanvasRef} className="bl-hero__canvas" />
+              <div
+                className="bl-hero__opener"
+                ref={heroOpenerRef}
+                aria-hidden="true"
+              >
+                <canvas
+                  ref={heroOpenerCanvasRef}
+                  className="bl-hero__opener-canvas"
+                />
+              </div>
             </div>
-            <p className="bl-hero__caption">Le registre Kelasi 360</p>
+            <button
+              type="button"
+              className="bl-hero__hit"
+              ref={heroHitRef}
+              onClick={() => heroApiRef.current?.open()}
+              aria-label="Ouvrir le livre Kelasi 360 et feuilletez ses pages"
+            />
+            <p className="bl-hero__caption">
+              <img src="/edugest-logo-mark.png" alt="" aria-hidden="true" />
+              Le registre Kelasi 360
+              <span className="bl-hero__caption-hint">Cliquez pour ouvrir</span>
+            </p>
           </div>
         </div>
       </section>
@@ -906,6 +1299,14 @@ export default function BookLanding({
       </section>
 
       {footer}
+
+      <HeroReader
+        open={heroOpen}
+        onClose={closeHeroReader}
+        onCreate={goCreate}
+        onLogin={goLogin}
+        onPricing={goPricing}
+      />
 
       {filmOpen && <FilmModal onClose={closeFilm} triggerRef={filmBtnRef} />}
     </div>

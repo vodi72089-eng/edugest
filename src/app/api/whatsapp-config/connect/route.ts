@@ -20,8 +20,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Statut temps-réel du serveur WhatsApp
-    const live = await getWhatsAppLiveStatus();
+    // 1. Statut temps-réel de la session WhatsApp DE CETTE ÉCOLE
+    //    (jamais la session « default » d'une autre école).
+    const live = await getWhatsAppLiveStatus(user.schoolId);
     if (live.status !== 'connected' || !live.connectedPhone) {
       return NextResponse.json(
         {

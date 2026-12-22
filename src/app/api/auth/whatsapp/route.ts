@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { checkRateLimit, createSession, getClientIp, getUserAgentFromRequest, SESSION_DURATION_MS } from '@/lib/auth';
+import { withWaSession } from '@/lib/wa-session';
 
 const WA_SERVER = process.env.WHATSAPP_SERVER_URL || 'http://localhost:3001';
 const WA_API_KEY = process.env.WHATSAPP_API_KEY || (process.env.NODE_ENV !== 'production' ? 'edugest-wa-dev-key' : '');
@@ -19,11 +20,11 @@ function generate6DigitCode(): string {
   return crypto.randomInt(100000, 999999).toString();
 }
 
-async function sendWhatsAppMessage(phone: string, message: string): Promise<boolean> {
+async function sendWhatsAppMessage(phone: string, message: string, schoolId?: string | null): Promise<boolean> {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 28000);
-    const res = await fetch(`${WA_SERVER}/send`, {
+    const res = await fetch(withWaSession(`${WA_SERVER}/send`, schoolId), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': WA_API_KEY },
       body: JSON.stringify({ phone, message }),
@@ -38,9 +39,9 @@ async function sendWhatsAppMessage(phone: string, message: string): Promise<bool
   }
 }
 
-async function getWhatsAppStatus(): Promise<string> {
+async function getWhatsAppStatus(schoolId?: string | null): Promise<string> {
   try {
-    const res = await fetch(`${WA_SERVER}/status`, { headers: { 'x-api-key': WA_API_KEY } });
+    const res = await fetch(withWaSession(`${WA_SERVER}/status`, schoolId), { headers: { 'x-api-key': WA_API_KEY } });
     const data = await res.json();
     return data.status || 'disconnected';
   } catch {
@@ -82,6 +83,7 @@ export async function POST(request: NextRequest) {
       const verificationCode = generate6DigitCode();
       verificationCodes.set(trimmedPhone, { code: verificationCode, expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 });
 
+      // OTP = service de la PLATEFORME : envoyé depuis sa session, pas celle d'une école.
       const status = await getWhatsAppStatus();
       if (status !== 'connected') {
         // SECURITY: never expose the code in production — an attacker could

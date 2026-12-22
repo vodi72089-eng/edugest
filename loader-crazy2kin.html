@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>CRAZY2KIN — Loader (typewriter logo)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    /* ============================================================
+       CRAZY2KIN.STORE — Loader : "CRAZY2KIN" écrit lettre par lettre
+       Direction : éditoriale, fond papier, encre noire, Archivo,
+        curseur clignotant qui suit la frappe, point rose pulsé
+        (écho du favicon), .STORE en JetBrains Mono.
+       ============================================================ */
+    @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    :root{
+      --paper:#F3F1ED; --paper-2:#EAE7E1; --paper-3:#E0DCD5;
+      --white:#FFFFFF;
+      --ink:#121110; --ink-2:#35322E; --ink-3:#6B6660; --ink-4:#96918A;
+      --line:rgba(18,17,16,.10); --line-2:rgba(18,17,16,.17);
+      --pink:#FF65C3; --pink-deep:#F860C0;
+
+      --font-display:"Archivo","Helvetica Neue",Arial,sans-serif;
+      --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+      --font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{
+      width:100%;height:100%;
+      background:var(--paper);color:var(--ink);
+      font-family:var(--font-body);overflow:hidden;
+      -webkit-font-smoothing:antialiased;
+      /* Subtle paper grain on the background */
+      background-image:
+        radial-gradient(1100px 600px at 50% 0%, #FAF7F2 0%, transparent 60%),
+        radial-gradient(900px 600px at 0% 100%, rgba(18,17,16,.05) 0%, transparent 60%),
+        radial-gradient(900px 600px at 100% 100%, rgba(255,101,195,.04) 0%, transparent 60%),
+        var(--paper);
+    }
+    body{display:flex;justify-content:center;align-items:center;padding:32px}
+
+    /* ---------- LOADER ---------- */
+    .loader{
+      position:relative;width:100%;max-width:980px;height:520px;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:36px;
+    }
+    .loader::before{
+      content:"";position:absolute;inset:-32px;border-radius:6px;
+      background:
+        linear-gradient(180deg, transparent, rgba(18,17,16,.02) 50%, transparent);
+      pointer-events:none;
+    }
+
+    /* Tiny CK mark above the wordmark */
+    .ck-mark{
+      width:42px;height:42px;border-radius:8px;
+      background:var(--ink);color:var(--paper);
+      display:grid;place-items:center;
+      font-family:var(--font-display);font-weight:900;font-size:20px;line-height:1;
+      letter-spacing:-.04em;
+      opacity:0;transform:scale(.7);
+      animation:markIn .55s .2s cubic-bezier(.3,1.4,.5,1) forwards;
+      box-shadow:0 8px 20px -8px rgba(18,17,16,.4);
+    }
+    @keyframes markIn{to{opacity:1;transform:scale(1)}}
+
+    /* ---------- WORDMARK : typewriter ---------- */
+    .brand{
+      position:relative;
+      font-family:var(--font-display);font-weight:900;
+      font-size:clamp(60px,9.5vw,118px);
+      letter-spacing:-.045em;line-height:.92;color:var(--ink);
+      display:inline-flex;align-items:baseline;justify-content:flex-start;
+    }
+    .chars{display:inline-flex;align-items:baseline;justify-content:flex-start}
+    .l{
+      display:inline-block;
+      width:0;overflow:hidden;opacity:0;
+      transition:width .22s cubic-bezier(.3,.7,.3,1),
+                 opacity 0s linear var(--w-d,0s),
+                 transform .35s cubic-bezier(.3,1.4,.5,1);
+      transform:translateY(.06em) scale(.86);
+      will-change:width,opacity,transform;
+    }
+    .l.on{
+      opacity:1;transform:translateY(0) scale(1);
+    }
+    .l.pop{
+      animation:pop .55s ease;
+    }
+    @keyframes pop{
+      0%{transform:translateY(0) scale(1)}
+      40%{transform:translateY(-.04em) scale(1.18)}
+      100%{transform:translateY(0) scale(1)}
+    }
+
+    /* Caret (curseur machine à écrire) — suit la lettre en cours */
+    .caret{
+      display:inline-block;width:0;height:0.78em;
+      background:var(--ink);border-radius:1px;
+      margin-left:.04em;
+      vertical-align:-.04em;
+      transform:translateX(0);
+      transition:width .15s ease, transform .22s cubic-bezier(.3,.7,.3,1);
+    }
+    @keyframes blink{
+      0%,49%{opacity:1}
+      50%,100%{opacity:0}
+    }
+    .caret.on{width:6px}
+    .caret.idle{animation:blink 1s steps(1) infinite}
+
+    /* Pink pulsing dot (écho du favicon) — à droite du wordmark */
+    .dot-o{
+      display:inline-block;width:14px;height:14px;border-radius:50%;
+      background:var(--pink);
+      margin-left:24px;
+      vertical-align:middle;
+      opacity:0;
+      animation:dotIn .5s 2.6s cubic-bezier(.3,1.4,.5,1) forwards,
+                dotPulse 1.6s 3s infinite;
+    }
+    @keyframes dotIn{to{opacity:1}}
+    @keyframes dotPulse{
+      0%,100%{transform:scale(.85);box-shadow:0 0 0 0 rgba(255,101,195,0)}
+      50%{transform:scale(1.15);box-shadow:0 0 0 10px rgba(255,101,195,0)}
+    }
+
+    /* ---------- .STORE (sous le wordmark) ---------- */
+    .sub{
+      font-family:var(--font-mono);font-weight:500;
+      font-size:13px;letter-spacing:.42em;text-transform:uppercase;
+      color:var(--ink-3);
+      opacity:0;transform:translateY(8px);
+      animation:subIn .55s 2.0s cubic-bezier(.3,1.4,.5,1) forwards;
+    }
+    @keyframes subIn{to{opacity:1;transform:translateY(0)}}
+
+    /* ---------- AMBIENT LINE : rayons ---------- */
+    .ambient{
+      font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;
+      text-transform:uppercase;color:var(--ink-4);
+      opacity:0;
+      animation:subIn .6s 4.4s ease forwards;
+      transition:opacity .35s ease;
+      display:flex;align-items:center;gap:14px;
+      flex-wrap:wrap;justify-content:center;
+    }
+    .ambient .a{
+      display:inline-block;opacity:0;transform:translateY(6px);
+    }
+    .ambient .a.in{opacity:1;transform:translateY(0);transition:opacity .35s ease, transform .35s ease}
+    .ambient .sep{color:var(--ink-4);opacity:.5}
+
+    /* ---------- STATUS MESSAGE (loops like a real loader) ---------- */
+    .status{
+      font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;
+      text-transform:uppercase;color:var(--ink-3);
+      opacity:0;animation:subIn .5s 4.9s ease forwards;
+      display:inline-flex;align-items:center;gap:10px;
+    }
+    .status .arrow{animation:bounceArrow 1.2s 5.4s infinite}
+    @keyframes bounceArrow{0%,60%,100%{transform:translateX(0)}30%{transform:translateX(4px)}}
+
+    /* ---------- HAIRLINE UNDER THE WORDMARK ---------- */
+    .stroke{
+      position:absolute;left:0;right:0;bottom:-14px;height:1px;
+      background:linear-gradient(90deg,transparent 0%,var(--ink) 50%,transparent 100%);
+      transform:scaleX(0);transform-origin:left;
+      animation:strokeIn 1.1s 2.25s cubic-bezier(.2,.7,.2,1) forwards;
+    }
+    @keyframes strokeIn{to{transform:scaleX(1)}}
+
+    /* ---------- BRAND CORNERS (watermark) ---------- */
+    .corner{
+      position:absolute;font-family:var(--font-mono);font-size:10px;
+      color:var(--ink-4);letter-spacing:.18em;text-transform:uppercase;
+      opacity:.7;
+    }
+    .corner.cl{left:24px;top:24px}
+    .corner.cr{right:24px;top:24px}
+    .corner.bl{left:24px;bottom:24px}
+    .corner.br{right:24px;bottom:24px}
+
+    /* When loader resets, fade out the whole loader briefly */
+    .loader{animation:fadeRestart 6.7s infinite}
+    @keyframes fadeRestart{
+      0%,88%{opacity:1}
+      92%,100%{opacity:0}
+    }
+    /* When fully cancelled by .restart, restart manually */
+    .stage-script{}
+
+    /* No build needed */
+  </style>
+</head>
+<body>
+  <div class="loader">
+    <div class="corner cl">CRAZY2KIN.STORE /-- Loader</div>
+    <div class="corner cr">REC · FRESH-BOOT</div>
+
+    <div class="ck-mark">CK</div>
+
+    <h1 class="brand" id="brand">
+      <span class="chars" id="chars">
+        <span class="l" data-w="0.62">C</span>
+        <span class="l" data-w="0.74">R</span>
+        <span class="l" data-w="0.72">A</span>
+        <span class="l" data-w="0.64">Z</span>
+        <span class="l" data-w="0.65">Y</span>
+        <span class="l" data-w="0.62">2</span>
+        <span class="l" data-w="0.71">K</span>
+        <span class="l" data-w="0.34">I</span>
+        <span class="l" data-w="0.72">N</span>
+      </span>
+      <span class="caret" id="caret"></span>
+      <span class="dot-o"></span>
+      <span class="stroke"></span>
+    </h1>
+
+    <div class="sub">.STORE</div>
+
+    <div class="ambient" id="ambient" aria-live="polite">
+      <span class="a" data-d="0">Sacs</span>
+      <span class="sep">·</span>
+      <span class="a" data-d="1">Sneakers</span>
+      <span class="sep">·</span>
+      <span class="a" data-d="2">Maillots</span>
+      <span class="sep">·</span>
+      <span class="a" data-d="3">Casquettes</span>
+      <span class="sep">·</span>
+      <span class="a" data-d="4">Abonnements</span>
+    </div>
+
+    <div class="status" id="status">
+      <span id="statusText">Connexion à la boutique…</span>
+      <span class="arrow">→</span>
+    </div>
+
+    <div class="corner bl">EDITION EN COURS</div>
+    <div class="corner br">v 2.6 · 2026</div>
+  </div>
+
+  <script>
+  /* ===============================================================
+      CRAZY2KIN.LOADER — typewriter
+      Each letter reveals at a stagger; caret tracks the writing point.
+     =============================================================== */
+  const chars = document.querySelectorAll('#chars .l');
+  const brand = document.getElementById('brand');
+  const caret = document.getElementById('caret');
+  const ambientItems = document.querySelectorAll('#ambient .a');
+  const statusText = document.getElementById('statusText');
+
+  // Pre-compute widths once font is loaded
+  function ready(){
+    return document.fonts && document.fonts.ready
+      ? document.fonts.ready.then(()=>Promise.resolve())
+      : Promise.resolve();
+  }
+
+  /* Collect cumulative offsets for caret tracking */
+  function buildCaretPositions(){
+    // Each letter's offsetLeft is relative to the parent .chars which is inline-flex.
+    // We translate the caret inside .brand; the caret is the next inline-flex child.
+    // We'll position caret by translateX from inside .chars's left edge.
+    const positions = [];
+    let acc = 0;
+    chars.forEach((c, i) => {
+      // glyph width stored in data-w as a multiplier of em
+      const emW = parseFloat(c.dataset.w || '0.6');
+      const fs = parseFloat(getComputedStyle(brand).fontSize);
+      acc += emW * fs;
+      positions.push({ after: acc });
+    });
+    return positions;
+  }
+
+  function runCycle(){
+    // Reset all letters
+    chars.forEach(c => { c.classList.remove('on','pop'); c.style.width='0'; c.style.opacity='0'; });
+    caret.classList.remove('on','idle');
+    caret.style.width = '0';
+    caret.style.transform = 'translateX(0)';
+    // ambient reset
+    ambientItems.forEach(a => { a.classList.remove('in'); a.style.opacity='0'; a.style.transform='translateY(6px)'; });
+    // status reset
+    statusText.textContent = 'Connexion à la boutique…';
+
+    // Force restart of CSS keyframe animations (.sub, .dot-o, .stroke, .status, .ambient)
+    const restartKeyframes = (el) => {
+      el.style.animation = 'none';
+      el.offsetHeight; // force reflow
+      el.style.animation = '';
+    };
+    document.querySelectorAll('.sub,.dot-o,.stroke,.status,.ambient').forEach(el => {
+      el.style.opacity = '0';
+      el.style.transform = '';
+      el.style.animation = 'none';
+      el.offsetHeight;
+      el.style.animation = '';
+    });
+
+    const positions = buildCaretPositions();
+
+    // Reveal letters one by one
+    const startDelay = 600;
+    const stagger = 70;
+    chars.forEach((c, i) => {
+      const w = parseFloat(c.dataset.w || '0.6');
+      const fs = parseFloat(getComputedStyle(brand).fontSize);
+      const target = w * fs;
+      setTimeout(() => {
+        c.style.width = target + 'px';
+        c.style.opacity = '1';
+        c.classList.add('on');
+        c.classList.add('pop'); setTimeout(()=>c.classList.remove('pop'),560);
+
+        // Move caret to right edge of this letter
+        caret.style.transform = `translateX(${positions[i].after}px)`;
+        caret.classList.add('on');
+      }, startDelay + i * stagger);
+    });
+
+    // After last letter: caret becomes blinking idle
+    const lastDelay = startDelay + (chars.length - 1) * stagger + 350;
+    setTimeout(() => {
+      caret.classList.add('idle');
+      // Caret slides back slightly past last letter, into idle position
+      caret.style.transform = `translateX(${positions[chars.length-1].after + 8}px)`;
+    }, lastDelay);
+
+    // After settle: .STORE, stroke, dot, ambient cycling
+    const tStore = lastDelay + 500;
+    const statusMsgs = [
+      'Connexion à la boutique…',
+      'Chargement du catalogue…',
+      'Sélection des meilleures pièces…',
+      'Préparation de votre passage…'
+    ];
+    let sIdx = 0;
+    function cycleStatus(){
+      statusText.textContent = statusMsgs[sIdx % statusMsgs.length];
+      sIdx++;
+    }
+    setTimeout(()=> cycleStatus(), tStore);
+    setInterval(cycleStatus, 1900);
+
+    // Reveal ambient items, one by one
+    ambientItems.forEach((a, i) => {
+      setTimeout(() => {
+        a.style.opacity = '1';
+        a.style.transform = 'translateY(0)';
+        a.classList.add('in');
+      }, tStore + 200 + i * 110);
+    });
+  }
+
+  // Initial run
+  ready().then(()=> {
+    runCycle();
+    // Loop forever
+    setInterval(runCycle, 7600);
+  });
+  </script>
+</body>
+</html>

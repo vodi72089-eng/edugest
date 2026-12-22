@@ -1,16 +1,24 @@
 /* ──────────────────────────────────────────────────────────────────────────
- * Sequences d'images du livre 3D (rendus Blender → WebP).
- * Préchargement progressif, dessin sur <canvas> avec repli sur la frame
- * disponible la plus proche tant que la séquence n'est pas complète.
+ * Sequences d'images du livre 3D (rendus Blender → WebP 1024p).
+ * Préchargement progressif, dessin sur <canvas> avec fondu interpolé entre
+ * deux frames voisines (fluidité 60fps : plus de sauts frame-par-frame),
+ * repli sur la frame disponible la plus proche tant que la séquence
+ * n'est pas complète.
  * ────────────────────────────────────────────────────────────────────────── */
 
 export type SeqName = 'hero' | 'open'
-export type SeqMeta = { frames: number; width: number; height: number }
+export type SeqMeta = {
+  frames: number
+  width: number
+  height: number
+  /** Dossier sous /book/ (séquences upscalées 1024p). */
+  dir?: string
+}
 
 /** Valeurs de repli si /book/manifest.json n'est pas encore lisible. */
 export const SEQ_FALLBACK: Record<SeqName, SeqMeta> = {
-  hero: { frames: 48, width: 840, height: 840 },
-  open: { frames: 44, width: 1000, height: 727 },
+  hero: { frames: 48, width: 1024, height: 1024, dir: 'hero-1024' },
+  open: { frames: 44, width: 1024, height: 1024, dir: 'open-1024' },
 }
 
 export type Sequence = {
@@ -20,8 +28,8 @@ export type Sequence = {
   destroy: () => void
 }
 
-const frameUrl = (name: SeqName, index: number) =>
-  `/book/${name}/${name}_${String(index + 1).padStart(4, '0')}.webp`
+const frameUrl = (name: SeqName, meta: SeqMeta, index: number) =>
+  `/book/${meta.dir ?? name}/${name}_${String(index + 1).padStart(4, '0')}.webp`
 
 export function createSequence(
   name: SeqName,
@@ -39,28 +47,37 @@ export function createSequence(
   let pending = -1
   let last = -1
 
+  const ready = (i: number) => {
+    const im = imgs[i]
+    return !!im && im.complete && im.naturalWidth > 0
+  }
+  const nearest = (frame: number): number => {
+    if (ready(frame)) return frame
+    for (let d = 1; d < meta.frames; d++) {
+      if (frame - d >= 0 && ready(frame - d)) return frame - d
+      if (frame + d < meta.frames && ready(frame + d)) return frame + d
+    }
+    return -1
+  }
+
+  /** Dessine `frame` (fractionnaire) : fondu interpolé entre floor/ceil. */
   function paint(frame: number): boolean {
     if (destroyed || !ctx) return false
-    let img = imgs[frame]
-    if (!img || !img.complete || img.naturalWidth === 0) {
-      img = null
-      for (let d = 1; d < meta.frames && !img; d++) {
-        const before = frame - d >= 0 ? imgs[frame - d] : null
-        if (before && before.complete && before.naturalWidth > 0) {
-          img = before
-          break
-        }
-        const after = frame + d < meta.frames ? imgs[frame + d] : null
-        if (after && after.complete && after.naturalWidth > 0) {
-          img = after
-          break
-        }
-      }
-    }
-    if (!img) return false
+    const f = Math.max(0, Math.min(meta.frames - 1, frame))
+    const lo = Math.floor(f)
+    const hi = Math.min(meta.frames - 1, lo + 1)
+    const frac = f - lo
+    const loR = ready(lo) ? lo : nearest(lo)
+    if (loR < 0) return false
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    last = frame
+    ctx.drawImage(imgs[loR]!, 0, 0, canvas.width, canvas.height)
+    if (frac > 0.02 && hi !== loR && ready(hi)) {
+      ctx.save()
+      ctx.globalAlpha = frac
+      ctx.drawImage(imgs[hi]!, 0, 0, canvas.width, canvas.height)
+      ctx.restore()
+    }
+    last = f
     return true
   }
 
@@ -76,7 +93,7 @@ export function createSequence(
       }
       if (pending >= 0) paint(pending)
     }
-    img.src = frameUrl(name, index)
+    img.src = frameUrl(name, meta, index)
     imgs[index] = img
   }
 
@@ -95,9 +112,9 @@ export function createSequence(
   return {
     meta,
     draw(frame: number) {
-      const f = Math.max(0, Math.min(meta.frames - 1, Math.round(frame)))
+      const f = Math.max(0, Math.min(meta.frames - 1, frame))
       pending = f
-      if (f === last) return true
+      if (Math.abs(f - last) < 0.01) return true
       return paint(f)
     },
     destroy() {

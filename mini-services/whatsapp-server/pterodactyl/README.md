@@ -71,3 +71,11 @@ WHATSAPP_API_KEY=<la même clé>
 - **Sauvegardes** : planifiez une sauvegarde Pterodactyl du volume (la session WhatsApp en fait partie),
   sinon un serveur recréé demandera un nouvel appairage.
 - **Redémarrages** : la session survit aux restarts tant que `WHATSAPP_AUTH_DIR` est dans `/home/container`.
+
+## Dépannage : message non envoyé / non reçu
+
+`{"ok":true}` signifie « accepté par WhatsApp », pas « livré ». Si un message n'arrive pas :
+1. **Reconnecter le numéro** : `/status?session=<école>` doit être `connected` avec un `connectedPhone`. Sinon, ré-appairez depuis l'app (code valable ~2 minutes).
+2. **Numéro restreint** : WhatsApp limite les clients non officiels (Baileys) ; le message part sans erreur mais n'est pas livré (ou fermetures répétées 401/403). Changez de numéro et réduisez les envois.
+
+Détail complet dans `README-node22.md`.

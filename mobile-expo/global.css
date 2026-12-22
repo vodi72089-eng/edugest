@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Styles de base ÉduGest mobile.
+ * Volontairement minimal : tout le reste passe par des classes utilitaires et
+ * des composants de `src/components/ui`. Pas de `@apply` en cascade — c'est le
+ * principal vecteur d'incohérence visuelle (« vibe code »).
+ */
+@layer base {
+  /* Le fond neutre chaud (ivoire) est la signature EduGest hors des écrans
+     sombres : il remplace le blanc pur qui donne l'aspect « template ». */
+  .screen-light {
+    @apply bg-ivory;
+  }
+  .screen-dark {
+    @apply bg-night;
+  }
+  /* Filet doré : l'« anchor visual » de la marque (repris des en-têtes web). */
+  .rule-gold {
+    @apply h-1.5 w-8 rounded-pill bg-gold;
+  }
+}

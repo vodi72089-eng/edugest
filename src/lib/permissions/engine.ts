@@ -9,8 +9,9 @@
 // Régénérer les artefacts : node scripts/build-permissions.mjs
 
 import { PERMISSIONS_WASM_BASE64 } from './wasm-bytes';
+import { fallbackEngine } from './fallback';
 
-export type EngineSource = 'native' | 'wasm';
+export type EngineSource = 'native' | 'wasm' | 'fallback';
 
 export interface PermissionsEngine {
   readonly source: EngineSource;
@@ -135,11 +136,37 @@ function wrapNative(native: NativeBinding): PermissionsEngine {
 
 let cached: PermissionsEngine | null = null;
 
-/** Moteur partagé : addon natif si disponible, sinon WASM embarqué. */
+function wrapFallback(): PermissionsEngine {
+  return {
+    source: 'fallback',
+    rolePermissions: (role) => fallbackEngine.rolePermissions(role),
+    effectivePermissions: (role, tier) => fallbackEngine.effectivePermissions(role, tier),
+    hasPermission: (role, tier, permission) => fallbackEngine.hasPermission(role, tier, permission),
+    deniedPermissions: (tier) => fallbackEngine.deniedPermissions(tier),
+    knownRoles: () => fallbackEngine.knownRoles(),
+    engineVersion: () => fallbackEngine.engineVersion(),
+  };
+}
+
+/** Moteur partagé : addon natif, sinon WASM, sinon repli TypeScript (Workers). */
 export function getPermissionsEngine(): PermissionsEngine {
   if (!cached) {
     const native = loadNative();
-    cached = native ? wrapNative(native) : createWasmEngine();
+    if (native) {
+      cached = wrapNative(native);
+    } else {
+      try {
+        cached = createWasmEngine();
+      } catch (error) {
+        // Cloudflare Workers interdit la compilation dynamique du WASM :
+        // le repli TS garantit que l'app reste fonctionnelle.
+        console.warn(
+          '[permissions] WASM indisponible dans ce runtime — repli TypeScript.',
+          error instanceof Error ? error.message : error
+        );
+        cached = wrapFallback();
+      }
+    }
   }
   return cached;
 }

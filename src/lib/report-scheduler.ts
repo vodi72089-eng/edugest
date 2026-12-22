@@ -88,7 +88,7 @@ async function runScheduleInner(schedule: ScheduleLike): Promise<{ status: strin
       status = 'failed';
       detail = 'Aucun numéro destinataire valide configuré — le rapport n’a pas été envoyé.';
     } else {
-      const live = await getWhatsAppLiveStatus();
+      const live = await getWhatsAppLiveStatus(schedule.schoolId);
       const schoolPhone = await getSchoolWhatsAppNumber(schedule.schoolId);
       const agentReady = live.status === 'connected' && !!schoolPhone;
 

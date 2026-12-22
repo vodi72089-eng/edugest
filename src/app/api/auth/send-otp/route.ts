@@ -2,16 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { generateOtp } from '@/lib/otp';
 import { sendOtpEmail } from '@/lib/email';
+import { withWaSession } from '@/lib/wa-session';
 
 const WA_SERVER = process.env.WHATSAPP_SERVER_URL || 'http://localhost:3001';
 const WA_API_KEY = process.env.WHATSAPP_API_KEY || (process.env.NODE_ENV !== 'production' ? 'edugest-wa-dev-key' : '');
 
-async function sendWhatsAppOtp(phone: string, code: string): Promise<boolean> {
+async function sendWhatsAppOtp(phone: string, code: string, schoolId?: string | null): Promise<boolean> {
   try {
     const message = `🔐 Code de vérification EduGest: ${code}\n\nCe code expire dans 10 minutes. Ne le partagez avec personne.`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 28000);
-    const res = await fetch(`${WA_SERVER}/send`, {
+    const res = await fetch(withWaSession(`${WA_SERVER}/send`, schoolId), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': WA_API_KEY },
       body: JSON.stringify({ phone, message }),

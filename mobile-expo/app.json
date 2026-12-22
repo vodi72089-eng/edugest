@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "EduGest",
+    "slug": "edugest",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "edugest",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#051a15"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.edugest.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "EduGest utilise la caméra pour scanner les QR codes d'inscription des parents.",
+        "NSPhotoLibraryUsageDescription": "EduGest joint une photo à la fiche d'un élève.",
+        "NSFaceIDUsageDescription": "Déverrouillage rapide de la session EduGest."
+      }
+    },
+    "android": {
+      "package": "app.edugest.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#051a15"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": ["CAMERA", "POST_NOTIFICATIONS"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#008c6c"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "apiUrl": "https://edugest.app"
+    }
+  }
+}

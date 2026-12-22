@@ -58,16 +58,21 @@ export async function POST(request: NextRequest) {
     let channel: 'whatsapp' | 'sms' | null = null
     try {
       const { isWhatsAppConnected } = await import('@/lib/whatsapp-agent')
+      // OTP = service de la PLATEFORME : session de la plateforme, pas d'une école.
       if (await isWhatsAppConnected()) {
         const WA_SERVER = process.env.WHATSAPP_SERVER_URL || 'http://localhost:3001'
         const WA_API_KEY = process.env.WHATSAPP_API_KEY || (process.env.NODE_ENV !== 'production' ? 'edugest-wa-dev-key' : '')
-        await fetch(`${WA_SERVER}/send`, {
+        const res = await fetch(`${WA_SERVER}/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-api-key': WA_API_KEY },
           body: JSON.stringify({ phone: normalizedPhone, message: `🔐 Code de réinitialisation: *${code}*\nValable 15 minutes.` }),
         })
-        codeSent = true
-        channel = 'whatsapp'
+        // Le serveur répond toujours 200 : c'est `ok` qui fait foi.
+        const data = await res.json().catch(() => ({} as { ok?: boolean }))
+        if (data.ok === true) {
+          codeSent = true
+          channel = 'whatsapp'
+        }
       }
     } catch {
       // WhatsApp not configured — try SMS below

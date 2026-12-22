@@ -170,14 +170,14 @@ export const GATEWAY_INFO: Record<GatewayType, {
 };
 
 /**
- * Passerelles RETIRÉES de l'offre — non disponibles pour les marchands en
- * RDC (comme Stripe/PayPal/DPO) : Bictorys ne couvre pas la RDC et
- * Flutterwave n'y opère pas. Elles ne figurent plus au catalogue de la page
- * « Config. Paiements » ni dans la validation des routes (configuration,
- * initiation, méthodes de paiement d'abonnement). Le code de traitement
- * reste en place pour d'éventuelles configurations historiques.
+ * Passerelles RETIRÉES de l'offre : seules Moneroo (agrégateur) et le paiement
+ * manuel (espèces/virement validés par le caissier) restent proposés.
+ * Le code de traitement des anciennes passerelles reste en place pour les
+ * transactions historiques ou déjà initiées.
  */
-export const RETIRED_GATEWAY_TYPES: GatewayType[] = ['FLUTTERWAVE', 'BICTORYS'];
+export const RETIRED_GATEWAY_TYPES: GatewayType[] = [
+  'MPESA', 'ORANGE_MONEY', 'AIRTEL_MONEY', 'VISA', 'MASTERCARD', 'FLUTTERWAVE', 'BICTORYS',
+];
 
 /** Catalogue disponible : toutes les passerelles SAUF les retirées. */
 export const AVAILABLE_GATEWAY_TYPES: GatewayType[] = (Object.keys(GATEWAY_INFO) as GatewayType[])
@@ -379,7 +379,9 @@ async function processMonerooPayment(
   request: PaymentRequest,
   reference: string
 ): Promise<PaymentResponse> {
-  if (config.isTestMode || !config.apiKey) {
+  // Clé : config de l'école/plateforme d'abord, puis secret d'environnement.
+  const secretKey = config.apiKey || process.env.MONEROO_SECRET_KEY || '';
+  if (config.isTestMode || !secretKey) {
     return {
       success: true,
       reference,
@@ -398,7 +400,7 @@ async function processMonerooPayment(
 
   const [firstName, ...rest] = (request.customerName || 'Client EduGest').trim().split(/\s+/);
   const result = await initializeMonerooPayment({
-    secretKey: config.apiKey,
+    secretKey,
     amount: request.amount,
     currency: request.currency,
     description: request.description || `Paiement ${reference}`,

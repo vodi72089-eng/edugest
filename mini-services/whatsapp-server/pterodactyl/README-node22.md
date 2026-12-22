@@ -67,5 +67,16 @@ Deux solutions : (a) appels serveur-à-serveur uniquement (Next.js → WhatsApp,
 
 - **Une seule instance** par dossier de session : deux processus partageant `WHATSAPP_AUTH_DIR` se déconnectent mutuellement.
 - **Sauvegardes du panneau** : elles incluent `whatsapp-auth/` ; sans elles, un serveur recréé demandera un nouvel appairage.
-- Le bundle a été testé localement sous Node : `/status` répond et la logique anti-logout natsu tourne.
+- Le bundle a été testé localement sous Node : `/status` répond et la logique anti-logout tourne.
 - Pour un egg admin (si vous avez accès au panel admin) : `egg-bailys-whatsapp-node22.json` est fourni.
+
+## Dépannage : le message n'est pas envoyé / pas reçu
+
+Une réponse `{"ok":true}` du serveur signifie seulement que WhatsApp a **accepté** la requête : elle ne prouve pas la livraison. Quand un message n'arrive pas, les deux causes habituelles sont :
+
+1. **Le numéro doit être reconnecté.** Vérifiez la session de l'école :
+   `GET /status?session=<école>` (ou `/sessions`). Si `status` n'est pas `connected`, ou si `connectedPhone` est vide, ré-appairez depuis l'app : **Connexion WhatsApp → Déconnecter/Recommencer → générer un code → saisir le code dans WhatsApp (Appareils liés → Lier avec numéro)** en moins de 2 minutes. Le code expire vite et un redémarrage du serveur l'invalide.
+2. **Le numéro est restreint par WhatsApp.** WhatsApp limite ou bannit les clients non officiels (Baileys). Le message part alors sans erreur mais n'est jamais livré, ou la session reçoit des fermetures 403/401 en boucle. Dans ce cas : changez de numéro, réduisez les envois massifs, et évitez les messages identiques répétés. Le serveur conserve la session et retente, mais WhatsApp seul peut lever une restriction.
+
+Autres vérifications utiles : le numéro du destinataire doit être actif sur WhatsApp au format international (`243XXXXXXXXX`), et une seule instance doit utiliser le dossier de session.
+

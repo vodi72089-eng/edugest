@@ -81,6 +81,7 @@ for (let j = 0; j <= 4; j++) {
 }
 
 type PageTrack = {
+  page: number
   words: HTMLElement[]
   start: number
   end: number
@@ -99,6 +100,8 @@ export default function BookStage({
   const sectionRef = useRef<HTMLElement>(null)
   const stageElRef = useRef<HTMLDivElement>(null)
   const bookRef = useRef<HTMLDivElement>(null)
+  const diveRef = useRef<HTMLDivElement>(null)
+  const penRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLDivElement>(null)
   const openCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -126,15 +129,29 @@ export default function BookStage({
     window.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' })
   }, [])
 
+  // La lecture vocale fait défiler la scène jusqu'à la double page lue.
+  useEffect(() => {
+    const onNarrate = (e: Event) => {
+      if (flat) return
+      const spread = (e as CustomEvent<{ spread?: number }>).detail?.spread
+      if (typeof spread === 'number') goToSpread(spread)
+    }
+    window.addEventListener('kelasi:narrate-spread', onNarrate)
+    return () =>
+      window.removeEventListener('kelasi:narrate-spread', onNarrate)
+  }, [flat, goToSpread])
+
   useEffect(() => {
     if (flat) return
     const section = sectionRef.current
     const stage = stageElRef.current
     const book = bookRef.current
+    const dive = diveRef.current
+    const pen = penRef.current
     const inner = innerRef.current
     const opener = openerRef.current
     const bar = barRef.current
-    if (!section || !stage || !book || !inner || !opener || !bar) return
+    if (!section || !stage || !book || !dive || !pen || !inner || !opener || !bar) return
 
     gsap.registerPlugin(ScrollTrigger)
 
@@ -156,11 +173,35 @@ export default function BookStage({
       const el = pageEls.get(w.page)
       if (!el) continue
       tracks.push({
+        page: w.page,
         words: Array.from(el.querySelectorAll<HTMLElement>('.bw')),
         start: w.start,
         end: w.end,
         last: -1,
       })
+    }
+
+    /* ── Narration : le stylo écrit au rythme de la voix ──
+     * Pendant la lecture vocale, la page de droite du double lu (2j+1) est
+     * réécrite mot à mot au fil des phrases prononcées ; la page de gauche
+     * reste affichée en entier. La position du stylo est interpolée entre
+     * les événements de la narration (kelasi:narrate-*). */
+    const narr: {
+      active: boolean
+      spread: number
+      pages: Set<number>
+      words: HTMLElement[]
+      pos: number
+      last: number
+      tween: gsap.core.Tween | null
+    } = {
+      active: false,
+      spread: -1,
+      pages: new Set<number>(),
+      words: [],
+      pos: 0,
+      last: -1,
+      tween: null,
     }
 
     let seq: Sequence | null = null
@@ -169,6 +210,240 @@ export default function BookStage({
     let lastU = 0
     let lastLabel = -1
     let lastProgress = -1
+
+    /* ── Caméra : la plongée zoome le livre au-delà de l'écran ; on décale
+     * alors doucement le livre (pan) pour que la plume reste toujours dans
+     * le champ pendant qu'elle écrit, puis on recentre au repos. ── */
+    const viewportEl = stage.querySelector<HTMLElement>('.bl-stage__viewport')
+    // Doit refléter `perspective: 2600px` de `.bl-book` dans globals.css.
+    const PERSPECTIVE = 2600
+    const pan = { x: 0, y: 0 }
+    let lastPanX = Number.NaN
+    let lastPanY = Number.NaN
+    let diveZ = 0
+    let diveZoom = 1
+    let diveRotX = 0
+    /* Plafond de plongée : quelle que soit la taille de l'écran, le livre
+     * agrandi reste entièrement dans le viewport (sous le bandeau de scène
+     * et au-dessus du pied), pour qu'aucun mot écrit ne soit coupé. On borne
+     * l'échelle effective (scale × projection perspective) à la place
+     * disponible réelle. */
+    const DIVE_INSET_X = 12
+    const DIVE_INSET_Y = 8
+    const diveFit = () => {
+      const proj = PERSPECTIVE / (PERSPECTIVE - diveZ)
+      let z = diveZoom
+      if (viewportEl) {
+        const vp = viewportEl.getBoundingClientRect()
+        const w = inner.offsetWidth
+        const h = inner.offsetHeight
+        if (w > 0 && h > 0) {
+          const availW = Math.max(1, vp.width - DIVE_INSET_X * 2)
+          const availH = Math.max(1, vp.height - DIVE_INSET_Y * 2)
+          const maxZ = Math.min(availW / w, availH / h) / proj
+          if (z > maxZ) z = maxZ
+        }
+      }
+      return { zoom: z, proj, eff: z * proj }
+    }
+    const applyDive = () => {
+      const { zoom: z } = diveFit()
+      dive.style.transform = `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, ${diveZ.toFixed(1)}px) scale(${z.toFixed(4)}) rotateX(${diveRotX.toFixed(3)}deg)`
+    }
+    const panXTo = gsap.quickTo(pan, 'x', {
+      duration: 0.5,
+      ease: 'power3.out',
+      onUpdate: applyDive,
+    })
+    const panYTo = gsap.quickTo(pan, 'y', {
+      duration: 0.5,
+      ease: 'power3.out',
+      onUpdate: applyDive,
+    })
+    const moveCamera = (targetX: number, targetY: number) => {
+      if (!Number.isNaN(lastPanX) && Math.abs(targetX - lastPanX) < 0.5) {
+        targetX = lastPanX
+      }
+      if (!Number.isNaN(lastPanY) && Math.abs(targetY - lastPanY) < 0.5) {
+        targetY = lastPanY
+      }
+      if (targetX !== lastPanX) {
+        lastPanX = targetX
+        panXTo(targetX)
+      }
+      if (targetY !== lastPanY) {
+        lastPanY = targetY
+        panYTo(targetY)
+      }
+    }
+
+    /* Place la pointe du stylo sur un mot (fraction 0→1 du mot) et ajuste
+     * la caméra pour que la plume reste dans le champ. `phase` anime
+     * l'ondulation et l'inclinaison de la plume. */
+    const placePen = (penTarget: HTMLElement, penFrac: number, phase: number) => {
+      const pageEl = penTarget.closest<HTMLElement>('[data-page]')
+      const innerRect = inner.getBoundingClientRect()
+      const targetRect = penTarget.getBoundingClientRect()
+      const scaleX = (innerRect.width / inner.offsetWidth) || 1
+      const scaleY = (innerRect.height / inner.offsetHeight) || 1
+      const localX = (targetRect.left - innerRect.left) / scaleX
+      const localY = (targetRect.top - innerRect.top) / scaleY
+      const localW = targetRect.width / scaleX
+      const localH = targetRect.height / scaleY
+      // Balayage de la plume sur le mot : de son début (4 %) à sa fin (96 %).
+      const tipX = localX + localW * (0.04 + 0.92 * penFrac)
+      const tipY = localY + localH * 0.82
+      const sway = Math.sin(phase * 28) * 1.6
+      const tilt = -18 + Math.sin(phase * 22) * 3
+      const P_tipX = 8.4375
+      const P_tipY = 45.5625
+      pen.style.transform =
+        `translate3d(${tipX.toFixed(2)}px, ${tipY.toFixed(2)}px, 70px) ` +
+        `translateY(${sway.toFixed(2)}px) rotate(${tilt.toFixed(1)}deg) ` +
+        `translate(${(-P_tipX).toFixed(4)}px, ${(-P_tipY).toFixed(4)}px)`
+      pen.classList.add('is-writing')
+      if (pageEl) pen.dataset.page = pageEl.dataset.page ?? ''
+
+      /* Caméra : la plongée agrandit le livre dans la limite du viewport.
+       * Si la pointe — ou le corps du stylo, qui s'étend vers le haut-droit
+       * — sortait de la zone visible, on décale le livre pour la ramener
+       * dans le champ. Le décalage est plafonné pour que le livre reste
+       * toujours entièrement à l'écran : aucun mot écrit n'est coupé.
+       * Le décalage est lissé par GSAP et ramené à zéro au repos. */
+      if (viewportEl) {
+        const vpRect = viewportEl.getBoundingClientRect()
+        const { proj, eff } = diveFit()
+        const baseX =
+          vpRect.left +
+          vpRect.width / 2 +
+          (tipX - inner.offsetWidth / 2) * eff
+        const baseY =
+          vpRect.top +
+          vpRect.height / 2 +
+          (tipY - inner.offsetHeight / 2) * eff
+        const pad = 14
+        // Encombrement réel de l'encre du stylo autour de sa pointe (le
+        // corps monte vers le haut-droit ; rien ne dépasse à gauche).
+        const inkRight = 28 * eff
+        const inkUp = 49 * eff
+        const inkDown = 12 * eff
+        const minX = vpRect.left + pad + 2
+        const maxX = vpRect.right - pad - inkRight
+        const minY = vpRect.top + pad + inkUp
+        const maxY = vpRect.bottom - pad - inkDown
+        let dx = 0
+        if (baseX > maxX) dx = maxX - baseX
+        else if (baseX < minX) dx = minX - baseX
+        let dy = 0
+        if (baseY > maxY) dy = maxY - baseY
+        else if (baseY < minY) dy = minY - baseY
+        // Un décalage de `pan` produit un décalage écran de `pan * proj`.
+        // On borne ce décalage pour que le livre reste dans la zone sûre.
+        const maxPanX =
+          Math.max(0, (vpRect.width - DIVE_INSET_X * 2 - inner.offsetWidth * eff) / 2) / proj
+        const maxPanY =
+          Math.max(0, (vpRect.height - DIVE_INSET_Y * 2 - inner.offsetHeight * eff) / 2) / proj
+        moveCamera(
+          Math.max(-maxPanX, Math.min(maxPanX, dx / proj)),
+          Math.max(-maxPanY, Math.min(maxPanY, dy / proj)),
+        )
+      }
+    }
+
+    const drawNarration = () => {
+      if (!narr.active) return
+      const words = narr.words
+      if (!words.length) {
+        pen.classList.remove('is-writing')
+        moveCamera(0, 0)
+        return
+      }
+      const n = words.length
+      const pos = Math.max(0, Math.min(n, narr.pos))
+      // Le mot courant s'allume dès que la plume commence à l'écrire.
+      const count = Math.min(n, Math.ceil(pos))
+      if (count !== narr.last) {
+        for (let i = 0; i < n; i++) {
+          words[i].classList.toggle('is-on', i < count)
+        }
+        narr.last = count
+      }
+      const idx = Math.max(0, Math.min(n - 1, Math.floor(pos)))
+      const frac = Math.min(1, Math.max(0, pos - idx))
+      // Phase lente (~0,6 Hz) : la plume ondule doucement au fil de la voix.
+      const phase = (performance.now() / 1000) * 0.14 + pos * 0.35
+      placePen(words[idx], frac, phase)
+    }
+
+    const onNarrateStart = (e: Event) => {
+      const spread = (e as CustomEvent<{ spread?: number }>).detail?.spread
+      if (typeof spread !== 'number') return
+      narr.tween?.kill()
+      narr.tween = null
+      narr.active = true
+      narr.spread = spread
+      narr.pages = new Set([2 * spread, 2 * spread + 1])
+      const left = pageEls.get(2 * spread)
+      const right = pageEls.get(2 * spread + 1)
+      narr.words = right
+        ? Array.from(right.querySelectorAll<HTMLElement>('.bw'))
+        : []
+      narr.pos = 0
+      narr.last = -1
+      // Page de gauche : déjà écrite (continuité du chapitre) ; page lue :
+      // réécrite mot à mot au rythme de la voix.
+      if (left) {
+        left
+          .querySelectorAll<HTMLElement>('.bw')
+          .forEach((w) => w.classList.add('is-on'))
+      }
+      narr.words.forEach((w) => w.classList.remove('is-on'))
+      drawNarration()
+    }
+
+    const onNarrateChunk = (e: Event) => {
+      const d = (
+        e as CustomEvent<{
+          spread?: number
+          ratioEnd?: number
+          durationMs?: number
+        }>
+      ).detail
+      if (!narr.active || !d || d.spread !== narr.spread) return
+      const n = narr.words.length
+      if (!n) return
+      const ratioEnd = typeof d.ratioEnd === 'number' ? d.ratioEnd : 1
+      const duration = Math.max(0.16, (d.durationMs ?? 1800) / 1000)
+      const target = Math.max(0, Math.min(n, ratioEnd * n))
+      narr.tween?.kill()
+      // Interpolation continue : la plume avance à la vitesse de la phrase.
+      narr.tween = gsap.to(narr, {
+        pos: target,
+        duration,
+        ease: 'none',
+        onUpdate: drawNarration,
+        overwrite: false,
+      })
+    }
+
+    const onNarrateEnd = () => {
+      if (!narr.active) return
+      narr.active = false
+      narr.spread = -1
+      narr.pages = new Set<number>()
+      narr.words = []
+      narr.tween?.kill()
+      narr.tween = null
+      pen.classList.remove('is-writing')
+      moveCamera(0, 0)
+      // Les mots restent tels que la lecture les a écrits ; le défilement
+      // reprend la main au prochain mouvement.
+      for (const tr of tracks) tr.last = -1
+    }
+
+    window.addEventListener('kelasi:narrate-start', onNarrateStart)
+    window.addEventListener('kelasi:narrate-chunk', onNarrateChunk)
+    window.addEventListener('kelasi:narrate-end', onNarrateEnd)
 
     const applyU = (u: number) => {
       lastU = u
@@ -181,7 +456,7 @@ export default function BookStage({
       // creux sombre entre la séquence Blender et le livre HTML.
       opener.style.opacity = String(1 - fade)
       opener.style.visibility = fade >= 1 ? 'hidden' : 'visible'
-      opener.style.transform = `scale(${(1 + 0.05 * openT).toFixed(4)})`
+      opener.style.transform = `scale(${(1 + 0.08 * openT).toFixed(4)}) translateZ(0)`
       book.style.opacity = String(fade)
       book.style.pointerEvents = fade > 0.5 ? 'auto' : 'none'
       book.style.transform =
@@ -209,17 +484,62 @@ export default function BookStage({
       inner.style.setProperty('--shade-l', Math.min(1, shadeL).toFixed(3))
       inner.style.setProperty('--shade-r', Math.min(1, shadeR).toFixed(3))
 
+      /* ── Plongée réelle dans le livre ouvert ──
+       * Au fil du scroll, la « caméra » avance dans les pages : le livre
+       * grandit en profondeur (translateZ + scale lissés), comme si l'on
+       * entrait physiquement entre les pages. Flaque au repos, immersion
+       * pendant l'écriture, léger recul sur les bascules. */
+      const sp = clamp01(s / S_MAX)
+      const diveAmt = smoothstep(0.02, 0.32, sp) * (1 - 0.18 * smoothstep(0.86, 1, sp))
+      const turning = Math.max(...leafEls.map((_, i) => {
+        const tt = clamp01((s - (i + 1 - 0.45)) / 0.45)
+        return tt > 0 && tt < 1 ? Math.sin(Math.PI * tt) : 0
+      }), 0)
+      const zoom = 1 + 0.34 * diveAmt - 0.06 * turning
+      const pushZ = 260 * diveAmt - 40 * turning
+      diveZoom = zoom
+      diveZ = pushZ
+      diveRotX = -2.4 * diveAmt + 1.2 * turning
+      applyDive()
+      book.style.filter = diveAmt > 0.02 ? `brightness(${(1 + 0.03 * diveAmt).toFixed(3)})` : ''
+
       /* ── Les mots s'écrivent ── */
+      let penTarget: HTMLElement | null = null
+      let penFrac = 0
+      let penActive = false
       for (const tr of tracks) {
+        // Pendant la narration, les pages du double lu sont pilotées par la
+        // voix, pas par le défilement.
+        if (narr.active && narr.pages.has(tr.page)) continue
         const n = tr.words.length
         const t = clamp01((s - tr.start) / (tr.end - tr.start))
         const eased = 1 - Math.pow(1 - t, 1.4)
-        const count = Math.round(eased * n)
+        const raw = eased * n
+        // ceil : le mot courant s'allume dès que la plume commence à l'écrire
+        // (et non à mi-mot), pour que le stylo et le texte apparaissent ensemble.
+        const count = Math.ceil(raw)
         if (count !== tr.last) {
           for (let i = 0; i < n; i++) {
             tr.words[i].classList.toggle('is-on', i < count)
           }
           tr.last = count
+        }
+        if (t > 0.001 && t < 0.999 && n > 0) {
+          const idx = Math.min(n - 1, Math.max(0, Math.floor(raw)))
+          penTarget = tr.words[idx]
+          penFrac = Math.min(1, Math.max(0, raw - idx))
+          penActive = true
+        }
+      }
+
+      /* ── Le stylo suit le mot en cours d'écriture, comme une plume ──
+       * (en narration, c'est drawNarration qui tient la plume). */
+      if (!narr.active) {
+        if (penActive && penTarget) {
+          placePen(penTarget, penFrac, u)
+        } else {
+          pen.classList.remove('is-writing')
+          moveCamera(0, 0)
         }
       }
 
@@ -263,8 +583,19 @@ export default function BookStage({
 
     return () => {
       cancelled = true
+      window.removeEventListener('kelasi:narrate-start', onNarrateStart)
+      window.removeEventListener('kelasi:narrate-chunk', onNarrateChunk)
+      window.removeEventListener('kelasi:narrate-end', onNarrateEnd)
+      narr.tween?.kill()
+      narr.tween = null
+      narr.active = false
+      narr.pages = new Set<number>()
+      narr.words = []
       st.kill()
       seq?.destroy()
+      gsap.killTweensOf(pan)
+      pan.x = 0
+      pan.y = 0
       stage.removeAttribute('data-anim')
       // Réinitialise les styles en ligne : si l'on repasse en mode empilé
       // (redimensionnement sous 900px), le CSS reprend la main intégralement.
@@ -274,7 +605,11 @@ export default function BookStage({
       opener.classList.remove('is-live')
       book.style.opacity = ''
       book.style.transform = ''
+      book.style.filter = ''
       book.style.pointerEvents = ''
+      dive.style.transform = ''
+      pen.classList.remove('is-writing')
+      pen.style.transform = ''
       inner.style.removeProperty('--shade-l')
       inner.style.removeProperty('--shade-r')
       leafEls.forEach((leaf) => {
@@ -334,7 +669,7 @@ export default function BookStage({
           <div className="bl-opener" ref={openerRef} aria-hidden="true">
             <img
               className="bl-opener__poster"
-              src="/book/open-poster.webp"
+              src="/book/open-poster-1024.webp"
               alt=""
               draggable={false}
             />
@@ -343,6 +678,13 @@ export default function BookStage({
 
           <div className="bl-book" ref={bookRef}>
             <div className="bl-book__cover" aria-hidden="true" />
+            <div className="bl-book__cover-logo" aria-hidden="true">
+              <img src="/edugest-logo-mark.png" alt="" />
+              <span>
+                Kelasi <em>360</em>
+              </span>
+            </div>
+            <div className="bl-book__dive" ref={diveRef}>
             <div
               className="bl-book__stack bl-book__stack--l"
               aria-hidden="true"
@@ -390,6 +732,21 @@ export default function BookStage({
                 aria-hidden="true"
               />
               <div className="bl-book__gutter" aria-hidden="true" />
+              <div className="bl-pen" ref={penRef} aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                  <path
+                    d="M46 6 L56 16 L22 50 L10 54 L14 42 Z"
+                    fill="#1f3a5f"
+                    stroke="#0f1f33"
+                    strokeWidth="1.6"
+                    strokeLinejoin="round"
+                  />
+                  <path d="M46 6 L56 16 L50 22 L40 12 Z" fill="#f2c14e" />
+                  <path d="M10 54 L22 50 L18 44 L14 40" fill="none" stroke="#c9a24a" strokeWidth="1.4" />
+                  <path d="M46 6 L38 14 L50 22" fill="none" stroke="#0f1f33" strokeWidth="1.2" />
+                </svg>
+              </div>
+            </div>
             </div>
           </div>
         </div>

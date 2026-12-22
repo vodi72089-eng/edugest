@@ -348,7 +348,7 @@ export async function POST(request: NextRequest) {
     const validRecipients = recipients.filter((r) => (r.phone || '').trim().length > 0);
 
     // ── Connectivité de l'agent WhatsApp de l'école ───────────────────────
-    const live = await getWhatsAppLiveStatus();
+    const live = await getWhatsAppLiveStatus(schoolId);
     const schoolPhone = await getSchoolWhatsAppNumber(schoolId);
     const agentReady = live.status === 'connected' && !!schoolPhone;
 

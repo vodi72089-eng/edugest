@@ -269,7 +269,7 @@ export async function POST(request: NextRequest) {
       let waUp = false;
       try {
         waUp = await Promise.race([
-          isWhatsAppConnected(),
+          isWhatsAppConnected(communication.schoolId),
           new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
         ]);
       } catch {

@@ -64,7 +64,10 @@ export function Page({
       </div>
       <div className="bl-page__body">{children}</div>
       <div className="bl-page__foot">
-        <span>Kelasi 360</span>
+        <span className="bl-page__brand">
+          <img src="/edugest-logo-mark.png" alt="" aria-hidden="true" />
+          Kelasi 360
+        </span>
         <span className="bl-page__folio">{folio}</span>
       </div>
       <div className="bl-page__gutter" aria-hidden="true" />

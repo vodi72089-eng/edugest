@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { requireAuth, verifyParentAccess, sanitizeError } from '@/lib/auth'
 import { initiatePayment } from '@/lib/payment-gateway'
+import { withWaSession } from '@/lib/wa-session'
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 
@@ -13,7 +14,9 @@ import { randomBytes } from 'crypto'
 // ou validation caissier en mode TEST) solde le paiement.
 // Méthodes hébergées uniquement : PAS de VISA/MASTERCARD (redirect-only sans
 // intégration), PAS de MANUAL/CASH (voir /api/payments + vérification).
-const HOSTED_METHODS = ['MONEROO', 'ORANGE_MONEY', 'MPESA', 'AIRTEL_MONEY', 'FLUTTERWAVE', 'BICTORYS']
+// Paiement en ligne parent : seul Moneroo est hébergé (le manuel passe par le
+// caissier, pas par cette route).
+const HOSTED_METHODS = ['MONEROO']
 
 export async function POST(request: NextRequest) {
   try {
@@ -144,7 +147,7 @@ export async function POST(request: NextRequest) {
         const cashierPhone = process.env.CASHIER_PHONE || ''
         if (cashierPhone && whatsappApiKey) {
           const msg = `Demande de paiement (MODE TEST)\n\nÉlève: ${student.firstName} ${student.lastName}\nMatricule: ${student.matricule}\nMontant: ${numericAmount.toLocaleString('fr-FR')} ${baseCurrency}\nMéthode: ${paymentMethod}\nRéférence: ${ref}\n\nVeuillez vérifier et confirmer ce paiement.`
-          await fetch(`${whatsappServerUrl}/send`, {
+          await fetch(withWaSession(`${whatsappServerUrl}/send`, student.schoolId), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-api-key': whatsappApiKey },
             body: JSON.stringify({ phone: cashierPhone, message: msg }),

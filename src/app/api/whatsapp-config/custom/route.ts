@@ -170,10 +170,25 @@ export async function POST(req: NextRequest) {
         } catch (e: any) {
           return NextResponse.json({ error: `Échec d'envoi Meta: ${e.message}` }, { status: 500 });
         }
-      } else {
-        return NextResponse.json({
-          message: 'Veuillez renseigner le Token d\'accès et le Phone Number ID avant de tester.',
-        }, { status: 400 });
+      }
+
+      // Pas d'API perso : on teste réellement l'agent partagé BAILYS de l'école.
+      try {
+        const { sendWhatsAppMessage } = await import('@/lib/whatsapp-agent');
+        const sent = await sendWhatsAppMessage(
+          testPhone,
+          `🎉 Test réussi ! L'agent WhatsApp de ${school?.name || 'votre école'} est opérationnel.`,
+          schoolId
+        );
+        if (!sent) {
+          return NextResponse.json(
+            { error: "L'agent WhatsApp de votre école n'est pas connecté (ou l'envoi a échoué). Générez un code dans « Connexion WhatsApp » puis réessayez." },
+            { status: 503 }
+          );
+        }
+        return NextResponse.json({ message: 'Message test envoyé avec succès via l\'agent WhatsApp Kelasi 360 !' });
+      } catch (e: any) {
+        return NextResponse.json({ error: `Échec d'envoi: ${e?.message || 'erreur inconnue'}` }, { status: 500 });
       }
     }
 

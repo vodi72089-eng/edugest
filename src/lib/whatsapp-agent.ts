@@ -2,6 +2,7 @@ import { db } from './db';
 import { getTierLimits } from './subscription';
 import { getSchoolWhatsappApiConfig, sendViaWhatsappApi, sendDocumentViaWhatsappApi } from './whatsapp-api';
 import { checkWhatsappQuota, recordWhatsappMessage } from './whatsapp-usage';
+import { withWaSession } from './wa-session';
 
 const WA_SERVER = process.env.WHATSAPP_SERVER_URL || 'http://localhost:3001';
 const WA_API_KEY = process.env.WHATSAPP_API_KEY || 'edugest-wa-dev-key';
@@ -14,8 +15,8 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 // Cache par école
 const schoolPhoneCache: Map<string, { phone: string | null; timestamp: number }> = new Map();
 
-// Cache du statut temps-réel du serveur WhatsApp (courte durée)
-let cachedLiveStatus: { status: string; connectedPhone: string | null; timestamp: number } | null = null;
+// Cache du statut temps-réel par session (courte durée)
+const liveStatusCache: Map<string, { status: string; connectedPhone: string | null; timestamp: number }> = new Map();
 const LIVE_STATUS_TTL = 10_000; // 10s
 
 export interface WhatsAppLiveStatus {
@@ -24,36 +25,40 @@ export interface WhatsAppLiveStatus {
 }
 
 /**
- * Statut temps-réel du serveur WhatsApp (mini-service Baileys) — mis en cache 10s
+ * Statut temps-réel de la session WhatsApp d'une école (ou de la session
+ * « default » sans identifiant) — mis en cache 10s par session.
  */
-export async function getWhatsAppLiveStatus(): Promise<WhatsAppLiveStatus> {
+export async function getWhatsAppLiveStatus(schoolId?: string | null): Promise<WhatsAppLiveStatus> {
+  const key = schoolId || 'default';
   const now = Date.now();
-  if (cachedLiveStatus && now - cachedLiveStatus.timestamp < LIVE_STATUS_TTL) {
+  const cached = liveStatusCache.get(key);
+  if (cached && now - cached.timestamp < LIVE_STATUS_TTL) {
     return {
-      status: cachedLiveStatus.status as WhatsAppLiveStatus['status'],
-      connectedPhone: cachedLiveStatus.connectedPhone,
+      status: cached.status as WhatsAppLiveStatus['status'],
+      connectedPhone: cached.connectedPhone,
     };
   }
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(`${WA_SERVER}/status`, {
+    const res = await fetch(withWaSession(`${WA_SERVER}/status`, schoolId), {
       headers: { 'x-api-key': WA_API_KEY },
       signal: controller.signal,
     });
     clearTimeout(timeout);
     const data = await res.json();
-    cachedLiveStatus = {
+    liveStatusCache.set(key, {
       status: data.status || 'disconnected',
       connectedPhone: data.connectedPhone || null,
       timestamp: now,
-    };
+    });
   } catch {
-    cachedLiveStatus = { status: 'disconnected', connectedPhone: null, timestamp: now };
+    liveStatusCache.set(key, { status: 'disconnected', connectedPhone: null, timestamp: now });
   }
+  const entry = liveStatusCache.get(key)!;
   return {
-    status: cachedLiveStatus.status as WhatsAppLiveStatus['status'],
-    connectedPhone: cachedLiveStatus.connectedPhone,
+    status: entry.status as WhatsAppLiveStatus['status'],
+    connectedPhone: entry.connectedPhone,
   };
 }
 
@@ -120,6 +125,17 @@ export async function getSchoolWhatsAppNumber(schoolId: string | null | undefine
       try {
         const parsed = JSON.parse(config.value);
         const phone = parsed.phoneNumber || null;
+        // Un numéro enregistré n'est valide que si la session DE L'ÉCOLE est
+        // réellement connectée avec ce numéro (sinon : numéro de la plateforme
+        // ou d'une autre école lié à tort → ignoré).
+        if (phone) {
+          const live = await getWhatsAppLiveStatus(schoolId);
+          if (live.status !== 'connected' || live.connectedPhone !== phone) {
+            console.warn(`[WhatsApp Agent] numéro lié incohérent pour l'école ${schoolId} (+${phone}) — ignoré`);
+            schoolPhoneCache.set(schoolId, { phone: null, timestamp: now });
+            return null;
+          }
+        }
         schoolPhoneCache.set(schoolId, { phone, timestamp: now });
         return phone;
       } catch {
@@ -131,40 +147,8 @@ export async function getSchoolWhatsAppNumber(schoolId: string | null | undefine
     console.error(`[WhatsApp Agent] Error fetching school ${schoolId} phone:`, error);
   }
 
-  // ── Auto-liaison : le serveur WhatsApp est-il connecté avec un numéro ? ──
-  const live = await getWhatsAppLiveStatus();
-  if (live.status === 'connected' && live.connectedPhone) {
-    try {
-      await db.globalApiConfig.upsert({
-        where: { key: configKey },
-        create: {
-          key: configKey,
-          value: JSON.stringify({
-            phoneNumber: live.connectedPhone,
-            isConnected: true,
-            connectedAt: new Date().toISOString(),
-            autoBound: true,
-          }),
-          description: 'Agent WhatsApp de l\'école (lié automatiquement à la connexion)',
-          updatedBy: 'system',
-        },
-        update: {
-          value: JSON.stringify({
-            phoneNumber: live.connectedPhone,
-            isConnected: true,
-            connectedAt: new Date().toISOString(),
-            autoBound: true,
-          }),
-        },
-      });
-      console.log(`[WhatsApp Agent] Agent WhatsApp +${live.connectedPhone} lié automatiquement à l'école ${schoolId}`);
-      schoolPhoneCache.set(schoolId, { phone: live.connectedPhone, timestamp: now });
-      return live.connectedPhone;
-    } catch (error) {
-      console.error('[WhatsApp Agent] Auto-bind failed:', error);
-    }
-  }
-
+  // AUCUNE auto-liaison ici : un numéro ne peut être lié à une école que depuis
+  // SA propre session, via /api/whatsapp-config/connect (explicite et scopé).
   schoolPhoneCache.set(schoolId, { phone: null, timestamp: now });
   return null;
 }
@@ -179,8 +163,8 @@ export function invalidateSchoolPhoneCache(schoolId: string): void {
 /**
  * Vérifie si le WhatsApp est connecté et prêt à envoyer
  */
-export async function isWhatsAppConnected(): Promise<boolean> {
-  return (await getWhatsAppLiveStatus()).status === 'connected';
+export async function isWhatsAppConnected(schoolId?: string | null): Promise<boolean> {
+  return (await getWhatsAppLiveStatus(schoolId)).status === 'connected';
 }
 
 /**
@@ -232,7 +216,7 @@ export async function sendWhatsAppMessage(phone: string, message: string, school
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 28000);
 
-    const res = await fetch(`${WA_SERVER}/send`, {
+    const res = await fetch(withWaSession(`${WA_SERVER}/send`, schoolId), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': WA_API_KEY },
       body: JSON.stringify({ phone, message }),
@@ -286,7 +270,7 @@ export async function sendWhatsAppDocument(params: {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 40000);
 
-    const res = await fetch(`${WA_SERVER}/send-document`, {
+    const res = await fetch(withWaSession(`${WA_SERVER}/send-document`, params.schoolId), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': WA_API_KEY },
       body: JSON.stringify({
@@ -373,7 +357,7 @@ async function checkSchoolAgentReady(
     return { ok: false, reason: `Aucun agent WhatsApp connecté pour l'école ${schoolId} (connectez-le dans Connexion WhatsApp ou activez votre propre API)` };
   }
 
-  const live = await getWhatsAppLiveStatus();
+  const live = await getWhatsAppLiveStatus(schoolId);
   if (live.status !== 'connected') {
     return { ok: false, reason: 'Agent WhatsApp non connecté (statut: ' + live.status + ')' };
   }
@@ -687,7 +671,7 @@ export async function notifyCommunication(params: {
         ? await db.user.findMany({ where: { ...parentsWhere, id: { in: parentIds } }, select: { phone: true, name: true } })
         : [];
     } else if (targetType === 'USER' && targetId) {
-      const user = await db.user.findUnique({ where: { id: targetId }, select: { phone: true, name: true, isActive: true } });
+      const user = await db.user.findFirst({ where: { id: targetId, schoolId }, select: { phone: true, name: true, isActive: true } });
       recipients = user?.phone && user.isActive ? [{ phone: user.phone, name: user.name }] : [];
     } else {
       // ALL : tout le monde (personnel + parents)
@@ -720,7 +704,7 @@ export async function notifyCommunication(params: {
   }
 
   // Exclure le numéro de l'agent WhatsApp lui-même (l'école ne s'envoie pas un message)
-  const live = await getWhatsAppLiveStatus();
+  const live = await getWhatsAppLiveStatus(schoolId);
   if (live.connectedPhone) {
     recipients = recipients.filter(r => r.phone.replace(/[^0-9]/g, '') !== live.connectedPhone!.replace(/[^0-9]/g, ''));
   }

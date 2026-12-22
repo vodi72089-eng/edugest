@@ -82,7 +82,7 @@ export async function POST(
     }
 
     // 1. L'agent WhatsApp de l'école doit être connecté
-    const live = await getWhatsAppLiveStatus();
+    const live = await getWhatsAppLiveStatus(schoolId);
     if (live.status !== 'connected') {
       return NextResponse.json(
         {

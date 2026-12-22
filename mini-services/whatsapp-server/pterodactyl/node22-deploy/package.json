@@ -5,6 +5,6 @@
   "type": "module",
   "description": "Serveur WhatsApp BAILYS (Baileys) — bundle Node 22, sans npm install",
   "scripts": {
-    "start": "node index.mjs"
+    "start": "node --env-file=.env index.mjs"
   }
 }

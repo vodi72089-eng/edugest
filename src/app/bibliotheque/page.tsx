@@ -97,7 +97,7 @@ export default function BibliothequePage() {
               {icons.map((icon) => (
                 <StaggerItem key={icon.name}>
                   <figure className="group flex h-full flex-col items-center gap-3 rounded-2xl border bg-card p-5 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-                    <span className="flex h-20 w-20 items-center justify-center rounded-full bg-muted/60 transition-colors group-hover:bg-muted">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full">
                       <AnimatedIcon name={icon.name} size={56} />
                     </span>
                     <figcaption className="text-sm font-medium leading-snug">

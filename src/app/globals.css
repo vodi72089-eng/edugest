@@ -1079,6 +1079,125 @@
   outline-offset: 3px;
 }
 
+/* Barre flottante haut-droite : lecture vocale + bascule de thème */
+.bl-topbar {
+  position: fixed;
+  top: 82px;
+  right: clamp(14px, 3vw, 32px);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bl-theme-toggle,
+.bl-read-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px 9px 12px;
+  border-radius: 999px;
+  border: 1px solid oklch(30% 0.02 200 / 0.18);
+  background: oklch(97.5% 0.014 88 / 0.9);
+  color: oklch(24% 0.024 200);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 12px 28px -14px oklch(35% 0.04 80 / 0.45);
+  transition: transform 0.25s var(--bl-ease), background-color 0.25s ease,
+    color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.bl-theme-toggle svg,
+.bl-read-toggle > svg {
+  flex-shrink: 0;
+  color: var(--edu-gold);
+}
+.bl-theme-toggle:hover,
+.bl-read-toggle:hover {
+  transform: translateY(-2px);
+  border-color: oklch(55% 0.12 62 / 0.6);
+  box-shadow: 0 16px 32px -14px oklch(35% 0.04 80 / 0.55);
+}
+/* Lecture en cours : pastille encre + barres sonores animées */
+.bl-read-toggle.is-reading {
+  max-width: 240px;
+  background: oklch(24% 0.024 200);
+  border-color: oklch(24% 0.024 200);
+  color: oklch(96.5% 0.014 88);
+}
+.bl-read-toggle.is-reading:hover {
+  border-color: oklch(55% 0.12 62 / 0.6);
+}
+.bl-read-toggle__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bl-read-toggle__stop {
+  color: var(--edu-gold) !important;
+}
+.bl-read-toggle__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 2px;
+  height: 12px;
+}
+.bl-read-toggle__bars i {
+  width: 2.5px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edu-gold);
+  animation: bl-read-bar 0.9s ease-in-out infinite;
+}
+.bl-read-toggle__bars i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.bl-read-toggle__bars i:nth-child(3) {
+  animation-delay: -0.55s;
+}
+@keyframes bl-read-bar {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-read-toggle__bars i {
+    animation: none;
+    height: 8px;
+  }
+}
+/* Écrans peu hauts (p. ex. 1024×576) : barre plus compacte et remontée pour
+   ne pas recouvrir le coin supérieur droit des pages. */
+@media (max-height: 700px) {
+  .bl-topbar {
+    top: 76px;
+  }
+  .bl-theme-toggle,
+  .bl-read-toggle {
+    gap: 6px;
+    padding: 7px 12px 7px 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) {
+  .bl-topbar {
+    right: 10px;
+    gap: 6px;
+  }
+  .bl-read-toggle.is-reading {
+    max-width: 148px;
+  }
+}
+
 /* ── Boutons & liens ────────────────────────────────────────────────────── */
 
 .bl-btn {
@@ -1128,16 +1247,16 @@
   transform: translateY(-2px);
 }
 .bl-btn--ghost {
-  background: rgba(255, 255, 255, 0.055);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: oklch(95% 0.01 90);
+  background: rgba(255, 255, 255, 0.55);
+  border-color: oklch(30% 0.02 200 / 0.22);
+  color: oklch(22% 0.024 200);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 .bl-btn--ghost:hover {
-  border-color: oklch(72% 0.15 65 / 0.65);
-  color: oklch(90% 0.07 80);
-  background: rgba(255, 255, 255, 0.09);
+  border-color: oklch(55% 0.12 62 / 0.7);
+  color: oklch(38% 0.1 62);
+  background: rgba(255, 255, 255, 0.85);
   transform: translateY(-2px);
 }
 .bl-btn--sm {
@@ -1207,17 +1326,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .bl-nav__word {
   font-family: var(--font-playfair), 'Playfair Display', serif;
   font-size: 1.32rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--edu-ivory);
+  color: var(--bl-ink, oklch(20% 0.024 200));
   line-height: 1;
 }
 .bl-nav__word em {
@@ -1235,7 +1355,7 @@
   padding: 6px 0;
   border: none;
   background: none;
-  color: oklch(92% 0.012 90 / 0.72);
+  color: oklch(32% 0.02 200 / 0.78);
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 500;
@@ -1256,7 +1376,7 @@
   transition: transform 0.35s var(--bl-ease);
 }
 .bl-nav__links button:hover {
-  color: oklch(97% 0.01 90);
+  color: oklch(22% 0.03 200);
 }
 .bl-nav__links button:hover::after {
   transform: scaleX(1);
@@ -1291,27 +1411,21 @@
   min-height: 100svh;
   padding: 104px 0 56px;
   overflow: hidden;
-  color: var(--edu-ivory);
+  color: var(--bl-ink);
+  /* Fond ivoire chaud (papier ivoire) — le livre Kelasi 360 repose
+     directement sur le papier, sans halo ni cadre autour de lui. */
   background:
-    radial-gradient(58% 68% at 76% 44%, oklch(36% 0.09 168 / 0.55) 0%, transparent 62%),
-    radial-gradient(48% 56% at 12% 6%, oklch(30% 0.06 205 / 0.38) 0%, transparent 66%),
-    linear-gradient(165deg, oklch(16% 0.028 188) 0%, oklch(12% 0.022 200) 46%, oklch(9% 0.016 212) 100%);
-}
-.bl-hero__glow {
-  position: absolute;
-  inset: auto -10% -35% 35%;
-  height: 70%;
-  pointer-events: none;
-  background: radial-gradient(50% 50% at 50% 50%, oklch(60% 0.13 165 / 0.18), transparent 70%);
-  filter: blur(10px);
+    radial-gradient(48% 56% at 10% 4%, oklch(94% 0.035 84 / 0.9) 0%, transparent 66%),
+    radial-gradient(90% 80% at 50% 118%, oklch(90% 0.045 82 / 0.5) 0%, transparent 60%),
+    linear-gradient(165deg, oklch(97.5% 0.014 88) 0%, oklch(96.4% 0.018 86) 52%, oklch(94.6% 0.022 84) 100%);
 }
 .bl-hero__grain {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background-image: var(--bl-grain);
-  opacity: 0.06;
-  mix-blend-mode: overlay;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
 }
 .bl-hero__grid {
   position: relative;
@@ -1335,7 +1449,7 @@
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: oklch(80% 0.11 76);
+  color: oklch(48% 0.12 62);
 }
 .bl-hero__kicker-line {
   width: 30px;
@@ -1349,7 +1463,7 @@
   line-height: 1.03;
   font-weight: 700;
   letter-spacing: -0.018em;
-  color: var(--edu-ivory);
+  color: var(--bl-ink);
   text-wrap: balance;
 }
 .bl-hero__title em {
@@ -1363,7 +1477,7 @@
   margin: 0;
   font-size: clamp(1rem, 1.25vw, 1.08rem);
   line-height: 1.72;
-  color: oklch(92% 0.012 90 / 0.74);
+  color: oklch(38% 0.022 215 / 0.92);
 }
 .bl-hero__actions {
   display: flex;
@@ -1377,13 +1491,13 @@
   max-width: 540px;
   margin: 38px 0 0;
   padding: 20px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.11);
+  border-top: 1px solid oklch(30% 0.02 200 / 0.18);
 }
 .bl-hero__ledger > div {
   flex: 1;
   min-width: 0;
   padding: 0 20px;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid oklch(30% 0.02 200 / 0.14);
 }
 .bl-hero__ledger > div:first-child {
   padding-left: 0;
@@ -1396,7 +1510,7 @@
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: oklch(92% 0.012 90 / 0.5);
+  color: oklch(38% 0.02 200 / 0.62);
 }
 .bl-hero__ledger dd {
   margin: 0;
@@ -1404,7 +1518,7 @@
   font-size: clamp(1.55rem, 2.2vw, 1.95rem);
   font-weight: 600;
   line-height: 1;
-  color: oklch(95% 0.03 84);
+  color: oklch(20% 0.024 200);
   font-variant-numeric: tabular-nums;
 }
 .bl-hero__stage {
@@ -1415,20 +1529,9 @@
   max-width: 570px;
   aspect-ratio: 1 / 1;
   margin-left: auto;
-  perspective: 1300px;
-}
-.bl-hero__halo {
-  position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(
-    circle at 50% 48%,
-    oklch(72% 0.15 65 / 0.26) 0%,
-    oklch(52% 0.12 168 / 0.2) 42%,
-    transparent 70%
-  );
-  filter: blur(26px);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .bl-hero__parallax {
   position: relative;
@@ -1436,6 +1539,9 @@
   height: 100%;
   transform-style: preserve-3d;
   will-change: transform;
+  /* Le fond blanc des séquences 1024p disparaît dans le papier ivoire :
+     seul le livre reste, sans carré ni halo autour. */
+  mix-blend-mode: multiply;
 }
 .bl-hero__poster,
 .bl-hero__canvas {
@@ -1458,12 +1564,272 @@
   position: absolute;
   right: 6%;
   bottom: 2%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-family: var(--font-jetbrains), monospace;
   font-size: 10px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: oklch(92% 0.012 90 / 0.4);
+  white-space: nowrap;
+  color: oklch(35% 0.02 200 / 0.6);
+  pointer-events: none;
+}
+.bl-hero__caption img {
+  height: 22px;
+  width: auto;
+  object-fit: contain;
+}
+.bl-hero__caption-hint {
+  padding-left: 8px;
+  border-left: 1px solid currentColor;
+  opacity: 0.72;
+  letter-spacing: 0.18em;
+}
+/* Ouverture du livre : la séquence 1024p « open » se superpose au livre
+   fermé (couverture qui se rabat), puis le lecteur HTML prend le relais. */
+.bl-hero__opener {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+.bl-hero__opener-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.bl-hero__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Le livre reste sans cadre : le focus clavier se signale sur la légende. */
+.bl-hero__hit:focus-visible {
+  outline: none;
+}
+.bl-hero__stage:has(.bl-hero__hit:focus-visible) .bl-hero__caption-hint {
+  opacity: 1;
+  color: oklch(58% 0.14 66);
+  border-left-color: oklch(62% 0.15 66);
+}
+.bl-root[data-bl-theme='ancien']
+  .bl-hero__stage:has(.bl-hero__hit:focus-visible)
+  .bl-hero__caption-hint {
+  color: oklch(82% 0.12 78);
+  border-left-color: oklch(78% 0.12 76);
+}
+.bl-hero__stage.is-opening .bl-hero__hit {
+  pointer-events: none;
+  cursor: progress;
+}
+
+/* ── Lecteur du hero : le livre ouvert, pages feuilletables ─────────────── */
+.bl-hero__reader {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* Laisse la barre d'outils fixe (thème / lecture) dégagée en haut à droite. */
+  padding: 126px 20px 12px;
+  color: var(--bl-ink);
+  background:
+    radial-gradient(48% 56% at 10% 4%, oklch(94% 0.035 84 / 0.9) 0%, transparent 66%),
+    radial-gradient(90% 80% at 50% 118%, oklch(90% 0.045 82 / 0.5) 0%, transparent 60%),
+    linear-gradient(165deg, oklch(97.5% 0.014 88) 0%, oklch(96.4% 0.018 86) 52%, oklch(94.6% 0.022 84) 100%);
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+.bl-hero__reader.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.45s ease;
+}
+.bl-hero__reader-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(1180px, 94vw);
+  min-height: 40px;
+}
+.bl-hero__reader-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.bl-hero__reader-kicker {
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: oklch(52% 0.11 62);
+}
+.bl-hero__reader-name {
+  font-size: clamp(16px, 2vw, 21px);
+  font-weight: 600;
+  color: oklch(20% 0.024 200);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bl-hero__reader-close {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 7px;
+  padding: 8px 14px 8px 11px;
+  border-radius: 999px;
+  border: 1px solid oklch(30% 0.02 200 / 0.2);
+  background: oklch(97.5% 0.014 88 / 0.92);
+  color: oklch(24% 0.024 200);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.25s var(--bl-ease), border-color 0.25s ease, color 0.25s ease;
+}
+.bl-hero__reader-close:hover {
+  transform: translateY(-2px);
+  border-color: oklch(55% 0.12 62 / 0.6);
+  color: oklch(38% 0.1 62);
+}
+.bl-hero__reader-close:focus-visible {
+  outline: 2px solid var(--edu-gold);
+  outline-offset: 2px;
+}
+.bl-hero__reader-close svg {
+  color: var(--edu-gold);
+}
+.bl-hero__reader-stage {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+.bl-book.bl-hero__book {
+  --book-w: min(1180px, 94vw, calc((100vh - 236px) * 1.75));
+  --book-h: min(calc(100vh - 236px), calc(var(--book-w) * 0.57));
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.bl-hero__book.is-grabbing {
+  cursor: grabbing;
+}
+/* Le livre est ouvert et lisible d'emblée : plus de mots masqués. */
+.bl-hero__book .bw {
+  opacity: 1;
+  filter: none;
+  transition: none;
+}
+.bl-hero__reader-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: min(1180px, 94vw);
+  min-height: 34px;
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: oklch(38% 0.02 200 / 0.62);
+}
+.bl-hero__reader-rail {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  border: 1px solid oklch(30% 0.02 200 / 0.12);
+  background: oklch(97.5% 0.014 88 / 0.6);
+}
+.bl-hero__reader-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: oklch(38% 0.02 200 / 0.62);
+  font-family: var(--font-playfair), 'Playfair Display', serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+.bl-hero__reader-dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transform: translateX(-50%) scaleX(0.4);
+  transition: opacity 0.25s ease, transform 0.3s var(--bl-ease);
+}
+.bl-hero__reader-dot:hover {
+  color: oklch(22% 0.024 200);
+}
+.bl-hero__reader-dot.is-active {
+  color: oklch(20% 0.024 200);
+  background: oklch(99% 0.01 90 / 0.85);
+  box-shadow: 0 6px 14px -8px rgba(40, 28, 10, 0.5);
+}
+.bl-hero__reader-dot.is-active::after {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1);
+  background: var(--edu-gold);
+}
+.bl-hero__reader-dot:focus-visible {
+  outline: 2px solid var(--edu-gold);
+  outline-offset: 1px;
+}
+.bl-hero__reader-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bl-hero__reader-hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.12em;
+}
+.bl-hero__reader-hint--flat {
+  display: none;
 }
 
 /* ── Le livre : scène épinglée ──────────────────────────────────────────── */
@@ -1471,7 +1837,7 @@
 .bl-stage-wrap {
   position: relative;
   height: 800vh;
-  background: oklch(11% 0.02 196);
+  background: oklch(96.4% 0.018 86);
 }
 .bl-stage {
   position: sticky;
@@ -1480,24 +1846,27 @@
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  color: var(--edu-ivory);
+  color: var(--bl-ink);
+  /* Fond ivoire chaud : on pénètre dans le livre ouvert sur papier ivoire. */
   background:
-    radial-gradient(72% 62% at 50% 56%, oklch(26% 0.058 172 / 0.85) 0%, transparent 72%),
-    linear-gradient(180deg, oklch(12% 0.024 192) 0%, oklch(14% 0.03 178) 52%, oklch(10% 0.02 202) 100%);
+    radial-gradient(62% 54% at 50% 54%, oklch(88% 0.045 150 / 0.5) 0%, transparent 70%),
+    radial-gradient(46% 50% at 8% 6%, oklch(94% 0.035 84 / 0.8) 0%, transparent 66%),
+    radial-gradient(88% 78% at 50% 116%, oklch(90% 0.045 82 / 0.5) 0%, transparent 60%),
+    linear-gradient(180deg, oklch(97.5% 0.014 88) 0%, oklch(96.4% 0.018 86) 52%, oklch(94.6% 0.022 84) 100%);
 }
 .bl-stage__bg {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(115% 95% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.5) 100%);
+  background: radial-gradient(115% 95% at 50% 50%, transparent 58%, oklch(62% 0.04 84 / 0.18) 100%);
 }
 .bl-stage__bg::after {
   content: '';
   position: absolute;
   inset: 0;
   background-image: var(--bl-grain);
-  opacity: 0.055;
-  mix-blend-mode: overlay;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
 }
 .bl-stage__head {
   position: relative;
@@ -1532,42 +1901,73 @@
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.01em;
-  color: var(--edu-ivory);
+  color: var(--bl-ink);
 }
+/* Onglets de chapitres : petites « folios » posées sur un rail de papier */
 .bl-stage__rail {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   flex-shrink: 0;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid oklch(30% 0.02 200 / 0.16);
+  background: rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 10px 24px -18px oklch(30% 0.03 200 / 0.5);
+  backdrop-filter: blur(8px);
 }
 .bl-stage__dot {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.02);
-  color: oklch(92% 0.012 90 / 0.55);
-  font-family: var(--font-jetbrains), monospace;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  width: 40px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: oklch(38% 0.02 200 / 0.62);
+  font-family: var(--font-playfair), 'Playfair Display', serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease,
-    box-shadow 0.3s ease, transform 0.25s var(--bl-ease);
+  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.3s ease,
+    transform 0.25s var(--bl-ease);
+}
+.bl-stage__dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transform: translateX(-50%) scaleX(0.4);
+  transition: opacity 0.25s ease, transform 0.3s var(--bl-ease);
 }
 .bl-stage__dot:hover {
-  border-color: oklch(72% 0.15 65 / 0.7);
-  color: var(--edu-ivory);
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.7);
+  color: oklch(22% 0.024 200);
+}
+.bl-stage__dot:hover::after {
+  opacity: 0.35;
+  transform: translateX(-50%) scaleX(1);
+}
+.bl-stage__dot:focus-visible {
+  outline: 2px solid oklch(62% 0.14 64 / 0.8);
+  outline-offset: 2px;
 }
 .bl-stage__dot.is-active {
-  background: var(--edu-gold);
-  border-color: transparent;
-  color: oklch(19% 0.03 60);
-  font-weight: 700;
-  box-shadow: 0 0 0 4px oklch(72% 0.15 65 / 0.18), 0 8px 20px -8px oklch(72% 0.15 65 / 0.7);
+  background: linear-gradient(180deg, oklch(83% 0.13 78) 0%, oklch(72% 0.15 64) 100%);
+  color: oklch(21% 0.04 58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 14px -8px oklch(60% 0.14 60 / 0.85);
+}
+.bl-stage__dot.is-active::after {
+  opacity: 0;
 }
 .bl-stage__viewport {
   position: relative;
@@ -1584,18 +1984,26 @@
   position: absolute;
   inset: 0;
   display: grid;
+  /* Piste bornée à la zone visible : sans cela, la grille se dimensionne sur
+     la taille intrinsèque 1024×1024 et le carré déborde sous le viewport. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 0 24px;
   pointer-events: none;
   z-index: 3;
   will-change: opacity, transform;
+  /* Fond blanc de la séquence fondu dans le papier : aucun carré autour du livre. */
+  mix-blend-mode: multiply;
 }
 .bl-opener__poster,
 .bl-opener__canvas {
   grid-area: 1 / 1;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: contain;
+  object-position: 50% 50%;
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -1617,7 +2025,70 @@
   container-type: size;
   perspective: 2600px;
   perspective-origin: 50% 46%;
-  will-change: opacity, transform;
+  will-change: opacity, transform, filter;
+}
+.bl-book__dive {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.bl-book__cover-logo {
+  position: absolute;
+  inset: auto 18px 14px auto;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.bl-book__cover-logo img {
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+}
+.bl-book__cover-logo span {
+  font-family: var(--font-playfair), 'Playfair Display', serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: oklch(20% 0.024 200);
+  white-space: nowrap;
+}
+.bl-book__cover-logo em {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--edu-gold);
+}
+.bl-pen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 80;
+  width: 54px;
+  height: 54px;
+  /* Pas de marge : la pointe est repositionnée en JS sur le point
+     d'écriture via l'origine SVG (8.4375px, 45.5625px) dans la boîte 54×54. */
+  margin: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 0 0;
+  filter: drop-shadow(0 10px 12px rgba(35, 25, 8, 0.28));
+  will-change: transform, opacity;
+}
+.bl-pen.is-writing {
+  opacity: 1;
+}
+.bl-pen svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
 }
 .bl-book__cover {
   position: absolute;
@@ -1625,13 +2096,13 @@
   border-radius: 11px 13px 13px 11px;
   background: linear-gradient(
     135deg,
-    oklch(31% 0.075 168) 0%,
-    oklch(21% 0.05 176) 46%,
-    oklch(15% 0.035 188) 100%
+    oklch(38% 0.09 168) 0%,
+    oklch(26% 0.06 176) 46%,
+    oklch(18% 0.04 188) 100%
   );
-  box-shadow: inset 0 1px 0 oklch(46% 0.08 165 / 0.55),
-    inset 0 0 0 1px oklch(10% 0.02 190 / 0.5), 0 64px 96px -34px rgba(0, 0, 0, 0.8),
-    0 28px 44px -24px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 1px 0 oklch(55% 0.09 165 / 0.55),
+    inset 0 0 0 1px oklch(14% 0.03 190 / 0.5), 0 64px 96px -34px rgba(60, 50, 25, 0.45),
+    0 28px 44px -24px rgba(60, 50, 25, 0.35);
 }
 .bl-book__cover::before {
   content: '';
@@ -1769,7 +2240,7 @@
   font-size: 10.5px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: oklch(92% 0.012 90 / 0.44);
+  color: oklch(35% 0.02 200 / 0.55);
 }
 .bl-stage__hint {
   display: inline-flex;
@@ -1784,7 +2255,7 @@
   animation: bl-hint 2.2s ease-in-out infinite;
 }
 .bl-stage__count {
-  color: oklch(85% 0.1 78);
+  color: oklch(48% 0.12 62);
 }
 @keyframes bl-hint {
   0%,
@@ -1804,7 +2275,7 @@
   bottom: 0;
   height: 2px;
   z-index: 7;
-  background: rgba(255, 255, 255, 0.07);
+  background: oklch(30% 0.02 200 / 0.12);
 }
 .bl-stage__bar span {
   display: block;
@@ -1812,6 +2283,214 @@
   transform-origin: left center;
   transform: scaleX(0);
   background: linear-gradient(to right, oklch(66% 0.15 58), oklch(86% 0.11 82));
+}
+
+/* ── Ancien thème sombre (bascule) ───────────────────────────────────────
+   Reprend les valeurs d'origine de la landing : hero et scène du livre
+   sur fond nuit, textes ivoire, accents or. Le registre (#ecoles) et les
+   systèmes (#systemes) conservent leur papier ivoire. */
+
+.bl-root[data-bl-theme='ancien'] .bl-theme-toggle,
+.bl-root[data-bl-theme='ancien'] .bl-read-toggle {
+  /* Pastille sombre opaque : reste lisible aussi sur le papier ivoire
+     lorsque la plongée fait passer le livre dessous. */
+  background: oklch(13% 0.022 196 / 0.94);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: oklch(92% 0.012 90 / 0.9);
+  box-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.7);
+}
+.bl-root[data-bl-theme='ancien'] .bl-theme-toggle:hover,
+.bl-root[data-bl-theme='ancien'] .bl-read-toggle:hover {
+  border-color: oklch(72% 0.15 65 / 0.65);
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-read-toggle.is-reading {
+  background: linear-gradient(
+    180deg,
+    oklch(83% 0.13 78),
+    oklch(72% 0.15 64)
+  );
+  border-color: oklch(76% 0.14 70 / 0.8);
+  color: oklch(18% 0.03 200);
+  box-shadow: 0 12px 28px -14px oklch(40% 0.08 70 / 0.65);
+}
+.bl-root[data-bl-theme='ancien'] .bl-read-toggle.is-reading .bl-read-toggle__bars i {
+  background: oklch(22% 0.03 200);
+}
+.bl-root[data-bl-theme='ancien'] .bl-read-toggle.is-reading .bl-read-toggle__stop {
+  color: oklch(22% 0.03 200) !important;
+}
+.bl-root[data-bl-theme='ancien'] .bl-nav__word {
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-nav__links button {
+  color: oklch(92% 0.012 90 / 0.72);
+}
+.bl-root[data-bl-theme='ancien'] .bl-nav__links button:hover {
+  color: oklch(97% 0.01 90);
+}
+.bl-root[data-bl-theme='ancien'] .bl-btn--ghost {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: oklch(95% 0.01 90);
+}
+.bl-root[data-bl-theme='ancien'] .bl-btn--ghost:hover {
+  border-color: oklch(72% 0.15 65 / 0.65);
+  color: oklch(90% 0.07 80);
+  background: rgba(255, 255, 255, 0.09);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero {
+  color: var(--edu-ivory);
+  background:
+    radial-gradient(48% 56% at 12% 6%, oklch(30% 0.06 205 / 0.38) 0%, transparent 66%),
+    linear-gradient(165deg, oklch(16% 0.028 188) 0%, oklch(12% 0.022 200) 46%, oklch(9% 0.016 212) 100%);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__grain {
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__kicker {
+  color: oklch(80% 0.11 76);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__title {
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__lead {
+  color: oklch(92% 0.012 90 / 0.74);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__ledger {
+  border-top-color: rgba(255, 255, 255, 0.11);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__ledger > div {
+  border-left-color: rgba(255, 255, 255, 0.1);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__ledger dt {
+  color: oklch(92% 0.012 90 / 0.5);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__ledger dd {
+  color: oklch(95% 0.03 84);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__caption {
+  color: oklch(92% 0.012 90 / 0.4);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__caption img {
+  filter: brightness(0) invert(0.88) sepia(1) saturate(2.4) hue-rotate(350deg);
+}
+/* Lecteur du hero + séquence d'ouverture : même nuit que le hero. */
+.bl-root[data-bl-theme='ancien'] .bl-hero__opener-canvas {
+  -webkit-mask-image: radial-gradient(closest-side at 50% 53.5%, #000 91%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 53.5%, #000 91%, transparent 100%);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader {
+  color: var(--edu-ivory);
+  background:
+    radial-gradient(48% 56% at 12% 6%, oklch(30% 0.06 205 / 0.38) 0%, transparent 66%),
+    linear-gradient(165deg, oklch(16% 0.028 188) 0%, oklch(12% 0.022 200) 46%, oklch(9% 0.016 212) 100%);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-kicker {
+  color: oklch(80% 0.11 76);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-name {
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-close {
+  background: oklch(13% 0.022 196 / 0.94);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: oklch(92% 0.012 90 / 0.9);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-close:hover {
+  border-color: oklch(72% 0.15 65 / 0.65);
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-foot {
+  color: oklch(92% 0.012 90 / 0.44);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-rail {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-dot {
+  color: oklch(92% 0.012 90 / 0.58);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-dot:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-dot.is-active {
+  background: linear-gradient(180deg, oklch(84% 0.13 78) 0%, oklch(72% 0.15 64) 100%);
+  color: oklch(21% 0.04 58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 8px 18px -8px oklch(66% 0.15 62 / 0.8);
+}
+/* Les séquences 1024p ont un fond blanc : masque radial pour les fondre
+   dans le fond nocturne (le livre reste entièrement opaque au centre). */
+.bl-root[data-bl-theme='ancien'] .bl-hero__parallax,
+.bl-root[data-bl-theme='ancien'] .bl-opener {
+  mix-blend-mode: normal;
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__poster,
+.bl-root[data-bl-theme='ancien'] .bl-hero__canvas,
+.bl-root[data-bl-theme='ancien'] .bl-opener__poster,
+.bl-root[data-bl-theme='ancien'] .bl-opener__canvas {
+  -webkit-mask-image: radial-gradient(closest-side at 50% 53.5%, #000 91%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 53.5%, #000 91%, transparent 100%);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage-wrap {
+  background: oklch(11% 0.02 196);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage {
+  color: var(--edu-ivory);
+  background:
+    radial-gradient(72% 62% at 50% 56%, oklch(26% 0.058 172 / 0.85) 0%, transparent 72%),
+    linear-gradient(180deg, oklch(12% 0.024 192) 0%, oklch(14% 0.03 178) 52%, oklch(10% 0.02 202) 100%);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__bg {
+  background: radial-gradient(115% 95% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.5) 100%);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__bg::after {
+  opacity: 0.055;
+  mix-blend-mode: overlay;
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__title {
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__rail {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 26px -18px rgba(0, 0, 0, 0.8);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__dot {
+  color: oklch(92% 0.012 90 / 0.58);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__dot:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--edu-ivory);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__dot.is-active {
+  background: linear-gradient(180deg, oklch(84% 0.13 78) 0%, oklch(72% 0.15 64) 100%);
+  color: oklch(21% 0.04 58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 8px 18px -8px oklch(66% 0.15 62 / 0.8);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__foot {
+  color: oklch(92% 0.012 90 / 0.44);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__count {
+  color: oklch(85% 0.1 78);
+}
+.bl-root[data-bl-theme='ancien'] .bl-stage__bar {
+  background: rgba(255, 255, 255, 0.07);
+}
+.bl-root[data-bl-theme='ancien'] .bl-book__cover {
+  background: linear-gradient(
+    135deg,
+    oklch(31% 0.075 168) 0%,
+    oklch(21% 0.05 176) 46%,
+    oklch(15% 0.035 188) 100%
+  );
+  box-shadow: inset 0 1px 0 oklch(46% 0.08 165 / 0.55),
+    inset 0 0 0 1px oklch(10% 0.02 190 / 0.5), 0 64px 96px -34px rgba(0, 0, 0, 0.8),
+    0 28px 44px -24px rgba(0, 0, 0, 0.65);
 }
 
 /* ── Pages du livre ─────────────────────────────────────────────────────── */
@@ -1842,7 +2521,7 @@
   padding: 3.5cqh 7.4% 2.8cqh 6.4%;
   overflow: hidden;
   font-size: 14.5px;
-  font-size: clamp(10px, 2.08cqh, 15px);
+  font-size: clamp(11.5px, 2.35cqh, 15px);
   line-height: 1.5;
   color: var(--bl-ink);
   background-color: var(--bl-paper);
@@ -1933,6 +2612,16 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: oklch(52% 0.03 78);
+}
+.bl-page__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.bl-page__brand img {
+  height: 1.7em;
+  width: auto;
+  object-fit: contain;
 }
 .bl-page__folio {
   font-family: var(--font-playfair), 'Playfair Display', serif;
@@ -2251,6 +2940,83 @@
 
 /* ── Repli : pages empilées (≤ 900px ou mouvement réduit) ──────────────── */
 
+/* Livre court à l'écran (paysage bas, p. ex. 1024×576) : on resserre les
+   interlignes et les marges pour que la police reste lisible sans jamais
+   déborder des pages. */
+@container (max-height: 440px) {
+  .bl-page {
+    padding-top: 2.2cqh;
+    padding-bottom: 1.8cqh;
+  }
+  .bl-page__run {
+    margin-bottom: 0.8em;
+  }
+  .bl-page__foot {
+    margin-top: 0.55em;
+    padding-top: 0.55em;
+  }
+  .bl-eyebrow {
+    margin-bottom: 0.75em;
+  }
+  .bl-title {
+    margin-bottom: 0.24em;
+    font-size: 2.05em;
+    line-height: 1.02;
+  }
+  .bl-lead {
+    margin-bottom: 0.65em;
+    line-height: 1.4;
+  }
+  .bl-rule {
+    margin: 0.5em 0 0.65em;
+  }
+  .bl-rows {
+    gap: 0.5em;
+  }
+  .bl-row__t {
+    margin-bottom: 0.12em;
+    line-height: 1.18;
+  }
+  .bl-row__d {
+    line-height: 1.32;
+  }
+  .bl-subtitle {
+    margin-bottom: 0.5em;
+    font-size: 1.4em;
+  }
+  .bl-body {
+    margin: 0.55em 0 0.4em;
+    line-height: 1.36;
+  }
+  .bl-quote {
+    margin-top: 0.55em;
+    line-height: 1.32;
+  }
+  .bl-ledger {
+    gap: 0.45em;
+    margin-bottom: 0.4em;
+  }
+  .bl-steps {
+    gap: 0.45em;
+  }
+  .bl-toc {
+    gap: 0.5em;
+    margin-bottom: 0.7em;
+  }
+  .bl-note {
+    padding-top: 0.5em;
+    font-size: 0.7em;
+    line-height: 1.3;
+  }
+  .bl-card {
+    padding: 0.6em 0.7em;
+  }
+  .bl-cards {
+    gap: 0.55em;
+  }
+}
+
+
 .bl-stage-wrap--flat {
   height: auto;
 }
@@ -2284,10 +3050,16 @@
   will-change: auto;
 }
 .bl-stage-wrap--flat .bl-book__cover,
+.bl-stage-wrap--flat .bl-book__cover-logo,
 .bl-stage-wrap--flat .bl-book__stack,
 .bl-stage-wrap--flat .bl-book__shade,
-.bl-stage-wrap--flat .bl-book__gutter {
+.bl-stage-wrap--flat .bl-book__gutter,
+.bl-stage-wrap--flat .bl-pen {
   display: none;
+}
+.bl-stage-wrap--flat .bl-book__dive {
+  position: static;
+  transform: none !important;
 }
 .bl-stage-wrap--flat .bl-book__inner {
   position: static;
@@ -3076,6 +3848,119 @@
   }
 }
 
+/* Repli du lecteur du hero : pages empilées, défilement vertical. */
+@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+  .bl-hero__reader {
+    gap: 0;
+    padding: 126px 0 0;
+  }
+  .bl-hero__reader-head {
+    align-self: stretch;
+    width: auto;
+    padding: 0 16px 10px;
+  }
+  .bl-hero__reader-kicker {
+    display: none;
+  }
+  .bl-hero__reader-name {
+    font-size: 16px;
+    white-space: normal;
+  }
+  .bl-hero__reader-stage {
+    display: block;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 6px 16px 28px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  .bl-book.bl-hero__book {
+    --book-w: auto;
+    --book-h: auto;
+    width: min(680px, 100%);
+    height: auto;
+    margin: 0 auto;
+    container-type: normal;
+    perspective: none;
+    cursor: default;
+    touch-action: auto;
+    will-change: auto;
+  }
+  .bl-hero__book .bl-book__cover,
+  .bl-hero__book .bl-book__cover-logo,
+  .bl-hero__book .bl-book__stack,
+  .bl-hero__book .bl-book__shade,
+  .bl-hero__book .bl-book__gutter {
+    display: none;
+  }
+  .bl-hero__book .bl-book__inner {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transform-style: flat;
+  }
+  .bl-hero__book .bl-sheet {
+    position: static;
+    left: auto;
+    width: 100%;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .bl-hero__book .bl-leaf {
+    position: static;
+    left: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    height: auto;
+    transform: none !important;
+    transform-style: flat;
+    z-index: auto !important;
+    will-change: auto;
+  }
+  .bl-hero__book .bl-leaf__face {
+    position: static;
+    transform: none !important;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    border-radius: 12px;
+    box-shadow: 0 24px 46px -28px rgba(20, 14, 4, 0.5),
+      0 2px 5px rgba(20, 14, 4, 0.08);
+  }
+  .bl-hero__book .bl-sheet > .bl-page {
+    border-radius: 12px;
+    box-shadow: 0 24px 46px -28px rgba(20, 14, 4, 0.5),
+      0 2px 5px rgba(20, 14, 4, 0.08);
+  }
+  .bl-hero__book .bl-page {
+    height: auto;
+    padding: 30px 26px 24px;
+    overflow: visible;
+    font-size: clamp(13.5px, 3.5vw, 15px);
+  }
+  .bl-hero__book .bl-page--left,
+  .bl-hero__book .bl-page--right {
+    padding: 30px 26px 24px;
+  }
+  .bl-hero__book .bl-page__gutter {
+    display: none;
+  }
+  .bl-hero__book .bl-page__body {
+    flex: none;
+    overflow: visible;
+  }
+  .bl-hero__book .bl-title {
+    font-size: 2.15em;
+  }
+  .bl-hero__reader-foot {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .bl-nav {
     padding: 16px 0;
@@ -3105,6 +3990,9 @@
   .bl-hero__caption {
     right: 2%;
     bottom: 0;
+  }
+  .bl-hero__caption-hint {
+    display: none;
   }
   .bl-sec-head__title {
     font-size: clamp(1.9rem, 6vw, 2.6rem);
