@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import gsap from 'gsap'
-import { X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import {
   PageSommaire,
   PageCh1,
@@ -25,7 +25,9 @@ import {
  *   - glisser la page droite vers la gauche → page suivante ;
  *   - glisser la page gauche vers la droite → page précédente ;
  *   - clic simple sur un côté, molette, flèches ← → ou pastilles 01–05.
- * Repli (≤ 900px ou mouvement réduit) : pages empilées, défilement vertical.
+ * Mobile (≤ 900px) : le livre devient un volume portrait à page unique
+ * (couverture, dos, feuilletage 3D au glissement ou au toucher), pour rester
+ * un vrai livre et non une liste de cartes. Mouvement réduit : pages empilées.
  * ────────────────────────────────────────────────────────────────────────── */
 
 const LEAF_PAGES: Array<{ front: ReactNode; back: ReactNode }> = [
@@ -36,8 +38,21 @@ const LEAF_PAGES: Array<{ front: ReactNode; back: ReactNode }> = [
 ]
 
 const LAST = LEAF_PAGES.length
+const LAST_PAGE = LAST * 2 + 1
 const FLAT_QUERY = '(max-width: 900px), (prefers-reduced-motion: reduce)'
+const SINGLE_QUERY = '(max-width: 900px) and (prefers-reduced-motion: no-preference)'
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+
+type Mode = 'wide' | 'single' | 'flat'
+
+type MbDrag = {
+  id: number
+  startX: number
+  startY: number
+  dir: 0 | 1 | -1
+  t: number
+  moved: boolean
+}
 
 type DragState = {
   id: number
@@ -67,14 +82,24 @@ export default function HeroReader({
   const rootRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const mBookRef = useRef<HTMLDivElement>(null)
+  const mStackRef = useRef<HTMLDivElement>(null)
   const [spread, setSpread] = useState(0)
+  const [page, setPage] = useState(0)
+  const [mode, setMode] = useState<Mode>('wide')
 
   const openRef = useRef(open)
   const onCloseRef = useRef(onClose)
+  const modeRef = useRef<Mode>('wide')
 
   const apiRef = useRef<{ go: (next: number, dur?: number) => void; reset: () => void } | null>(
     null,
   )
+  const mbApiRef = useRef<{
+    turn: (dir: 1 | -1, dur?: number) => void
+    goPage: (n: number) => void
+    reset: () => void
+  } | null>(null)
 
   useEffect(() => {
     openRef.current = open
@@ -83,6 +108,28 @@ export default function HeroReader({
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  /* Mode d'affichage : livre large (desktop), livre portrait à page unique
+     (mobile), ou pages empilées (mouvement réduit / repli). */
+  useEffect(() => {
+    const single = window.matchMedia(SINGLE_QUERY)
+    const narrow = window.matchMedia('(max-width: 900px)')
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => {
+      const m: Mode = single.matches ? 'single' : narrow.matches || reduce.matches ? 'flat' : 'wide'
+      modeRef.current = m
+      setMode(m)
+    }
+    sync()
+    single.addEventListener('change', sync)
+    narrow.addEventListener('change', sync)
+    reduce.addEventListener('change', sync)
+    return () => {
+      single.removeEventListener('change', sync)
+      narrow.removeEventListener('change', sync)
+      reduce.removeEventListener('change', sync)
+    }
+  }, [])
 
   useEffect(() => {
     const root = rootRef.current
@@ -305,10 +352,12 @@ export default function HeroReader({
         onCloseRef.current()
       } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault()
-        go(current + 1)
+        if (modeRef.current === 'single') mbApiRef.current?.turn(1)
+        else go(current + 1)
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault()
-        go(current - 1)
+        if (modeRef.current === 'single') mbApiRef.current?.turn(-1)
+        else go(current - 1)
       }
     }
 
@@ -338,6 +387,265 @@ export default function HeroReader({
     }
   }, [])
 
+  /* Moteur du livre mobile : une feuille = une page portrait ; la page
+     courante se rabat à gauche en 3D (rotateY jusqu'à -108°) et révèle la
+     suivante. Glissement, toucher gauche/droite, boutons ou rail. */
+  useEffect(() => {
+    const book = mBookRef.current
+    const stack = mStackRef.current
+    if (!book || !stack) return
+    const sheets = Array.from(stack.querySelectorAll<HTMLElement>('[data-mpage]')).sort(
+      (a, b) => Number(a.dataset.mpage) - Number(b.dataset.mpage),
+    )
+    const shade = stack.querySelector<HTMLElement>('.bl-mbook__shade')
+    if (sheets.length === 0) return
+
+    const total = sheets.length
+    const TURN = -108
+    const angles = sheets.map(() => 0)
+    const tweens: gsap.core.Tween[] = []
+    let current = 0
+    let floor = 0
+    let live = -1
+    let lock = false
+    let lockTimer = 0
+    let drag: MbDrag | null = null
+
+    const active = () => openRef.current && modeRef.current === 'single'
+
+    const render = () => {
+      sheets.forEach((s, i) => {
+        s.style.transform = `rotateY(${angles[i].toFixed(2)}deg)`
+        s.style.zIndex = String(30 - i)
+        s.style.visibility = i >= floor || i === live ? 'visible' : 'hidden'
+      })
+      if (shade) {
+        const a = live >= 0 ? angles[live] : 0
+        const t = Math.min(1, Math.abs(a) / Math.abs(TURN))
+        shade.style.opacity = (live >= 0 ? Math.sin(Math.PI * t) * 0.5 : 0).toFixed(3)
+      }
+    }
+
+    const killTweens = () => {
+      while (tweens.length) tweens.pop()!.kill()
+    }
+
+    const setLock = (ms: number) => {
+      lock = true
+      window.clearTimeout(lockTimer)
+      lockTimer = window.setTimeout(() => {
+        lock = false
+      }, ms)
+    }
+
+    const settle = (k: number, dest: number, dur: number, commit: number | null) => {
+      killTweens()
+      live = k
+      setLock(dur * 1000 + 60)
+      tweens.push(
+        gsap.to(angles, {
+          [k]: dest,
+          duration: dur,
+          ease: 'power2.out',
+          onUpdate: render,
+          onComplete: () => {
+            angles[k] = dest
+            live = -1
+            if (commit !== null) {
+              current = commit
+              floor = commit
+              setPage(commit)
+            }
+            render()
+          },
+        }),
+      )
+    }
+
+    const goPage = (target: number, dur = 0.6) => {
+      const next = Math.max(0, Math.min(total - 1, target))
+      if (next === current || lock) return
+      killTweens()
+      window.clearTimeout(lockTimer)
+      const from = current
+      current = next
+      setPage(next)
+      if (next > from) {
+        const list: number[] = []
+        for (let k = from; k < next; k++) list.push(k)
+        const step = list.length > 1 ? 0.16 : 0
+        setLock((dur + (list.length - 1) * step) * 1000 + 70)
+        list.forEach((k, idx) => {
+          tweens.push(
+            gsap.to(angles, {
+              [k]: TURN,
+              duration: dur,
+              delay: idx * step,
+              ease: 'power2.inOut',
+              onStart: () => {
+                if (idx > 0 || live < 0) live = k
+              },
+              onUpdate: render,
+              onComplete: () => {
+                angles[k] = TURN
+                if (idx === list.length - 1) {
+                  floor = next
+                  live = -1
+                }
+                render()
+              },
+            }),
+          )
+        })
+        render()
+      } else {
+        floor = next
+        const list: number[] = []
+        for (let k = from - 1; k >= next; k--) list.push(k)
+        const step = list.length > 1 ? 0.16 : 0
+        setLock((dur + (list.length - 1) * step) * 1000 + 70)
+        list.forEach((k, idx) => {
+          tweens.push(
+            gsap.to(angles, {
+              [k]: 0,
+              duration: dur,
+              delay: idx * step,
+              ease: 'power2.inOut',
+              onStart: () => {
+                live = k
+              },
+              onUpdate: render,
+              onComplete: () => {
+                angles[k] = 0
+                if (idx === list.length - 1) live = -1
+                render()
+              },
+            }),
+          )
+        })
+        render()
+      }
+    }
+
+    const turn = (dir: 1 | -1, dur?: number) => {
+      if (lock) return
+      goPage(current + dir, dur ?? 0.58)
+    }
+
+    const reset = () => {
+      killTweens()
+      drag = null
+      book.classList.remove('is-dragging')
+      window.clearTimeout(lockTimer)
+      lock = false
+      current = 0
+      floor = 0
+      live = -1
+      setPage(0)
+      angles.fill(0)
+      render()
+    }
+    mbApiRef.current = { turn, goPage, reset }
+
+    const onDown = (e: PointerEvent) => {
+      if (!active() || lock) return
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('button, a, input, select, textarea, label')) return
+      const rect = book.getBoundingClientRect()
+      if (rect.width <= 0) return
+      drag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        dir: 0,
+        t: 0,
+        moved: false,
+      }
+      try {
+        book.setPointerCapture(e.pointerId)
+      } catch {
+        /* capture pointeur optionnelle */
+      }
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return
+      const dx = e.clientX - drag.startX
+      const dy = e.clientY - drag.startY
+      if (!drag.moved) {
+        if (Math.abs(dx) < 7) return
+        if (Math.abs(dy) > Math.abs(dx) * 1.2) return
+        const dir: 1 | -1 = dx < 0 ? 1 : -1
+        if (dir === 1 && current >= total - 1) return
+        if (dir === -1 && current <= 0) return
+        drag.dir = dir
+        drag.moved = true
+        book.classList.add('is-dragging')
+      }
+      if (drag.dir === 0) return
+      const rect = book.getBoundingClientRect()
+      const span = Math.max(96, rect.width * 0.55)
+      const raw = drag.dir === 1 ? -dx / span : dx / span
+      drag.t = clamp01(raw)
+      const k = drag.dir === 1 ? current : current - 1
+      live = k
+      angles[k] = drag.dir === 1 ? TURN * drag.t : TURN * (1 - drag.t)
+      render()
+    }
+
+    const endDrag = (e: PointerEvent, cancel = false) => {
+      if (!drag || e.pointerId !== drag.id) return
+      const d = drag
+      drag = null
+      book.classList.remove('is-dragging')
+      try {
+        book.releasePointerCapture(e.pointerId)
+      } catch {
+        /* capture pointeur optionnelle */
+      }
+      if (!d.moved || d.dir === 0) {
+        // Toucher simple : moitié droite → page suivante, gauche → précédente.
+        const rect = book.getBoundingClientRect()
+        const rel = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5
+        turn(rel >= 0.5 ? 1 : -1, 0.55)
+        return
+      }
+      const k = d.dir === 1 ? current : current - 1
+      if (!cancel && d.t >= 0.28) {
+        const remaining = 1 - d.t
+        const dur = 0.18 + 0.32 * remaining
+        settle(k, d.dir === 1 ? TURN : 0, dur, d.dir === 1 ? current + 1 : current - 1)
+      } else {
+        settle(k, d.dir === 1 ? 0 : TURN, 0.3, null)
+      }
+    }
+
+    const onUp = (e: PointerEvent) => endDrag(e)
+    const onCancel = (e: PointerEvent) => endDrag(e, true)
+
+    book.addEventListener('pointerdown', onDown)
+    book.addEventListener('pointermove', onMove)
+    book.addEventListener('pointerup', onUp)
+    book.addEventListener('pointercancel', onCancel)
+
+    return () => {
+      killTweens()
+      window.clearTimeout(lockTimer)
+      book.removeEventListener('pointerdown', onDown)
+      book.removeEventListener('pointermove', onMove)
+      book.removeEventListener('pointerup', onUp)
+      book.removeEventListener('pointercancel', onCancel)
+      mbApiRef.current = null
+      sheets.forEach((s) => {
+        s.style.transform = ''
+        s.style.zIndex = ''
+        s.style.visibility = ''
+      })
+      if (shade) shade.style.opacity = ''
+    }
+  }, [])
+
   /* Ouverture / fermeture : inertie de la page d'arrière-plan et focus. */
   useEffect(() => {
     const root = rootRef.current
@@ -345,10 +653,44 @@ export default function HeroReader({
     root.toggleAttribute('inert', !open)
     if (open) {
       apiRef.current?.reset()
+      mbApiRef.current?.reset()
       const t = window.setTimeout(() => closeRef.current?.focus({ preventScroll: true }), 60)
       return () => window.clearTimeout(t)
     }
   }, [open])
+
+  const mobilePages = useMemo<ReactNode[]>(
+    () => [
+      <PageSommaire key="m0" />,
+      <PageCh1 key="m1" />,
+      <PageCh1b key="m2" />,
+      <PageCh2 key="m3" />,
+      <PageCh2b key="m4" />,
+      <PageCh3 key="m5" />,
+      <PageCh3b key="m6" />,
+      <PageCh4 key="m7" />,
+      <PageCh4b key="m8" />,
+      <PageEpilogue key="m9" onCreate={onCreate} onLogin={onLogin} onPricing={onPricing} />,
+    ],
+    [onCreate, onLogin, onPricing],
+  )
+
+  const isSingle = mode === 'single'
+  const shownSpread = isSingle ? Math.min(LAST, Math.floor(page / 2)) : spread
+  const atStart = isSingle ? page <= 0 : spread <= 0
+  const atEnd = isSingle ? page >= LAST_PAGE : spread >= LAST
+
+  const stepPage = (dir: 1 | -1) => {
+    if (modeRef.current === 'single') {
+      mbApiRef.current?.turn(dir)
+    } else {
+      apiRef.current?.go(spread + dir)
+    }
+  }
+  const goSpread = (j: number) => {
+    if (modeRef.current === 'single') mbApiRef.current?.goPage(j * 2)
+    else apiRef.current?.go(j)
+  }
 
   return (
     <div
@@ -362,10 +704,10 @@ export default function HeroReader({
       <header className="bl-hero__reader-head">
         <div className="bl-hero__reader-title">
           <span className="bl-hero__reader-kicker">
-            {SPREAD_LABELS[spread].kicker}
+            {SPREAD_LABELS[shownSpread].kicker}
           </span>
           <span className="bl-hero__reader-name font-playfair">
-            {SPREAD_LABELS[spread].title}
+            {SPREAD_LABELS[shownSpread].title}
           </span>
         </div>
         <button
@@ -421,25 +763,58 @@ export default function HeroReader({
             <div className="bl-book__gutter" aria-hidden="true" />
           </div>
         </div>
+
+        {/* Livre mobile : page unique en portrait, feuilletage 3D. */}
+        <div className="bl-mbook" ref={mBookRef}>
+          <div className="bl-mbook__stack" ref={mStackRef}>
+            {mobilePages.map((p, i) => (
+              <div className="bl-mbook__sheet" data-mpage={i} key={i}>
+                {p}
+              </div>
+            ))}
+            <div className="bl-mbook__shade" aria-hidden="true" />
+          </div>
+          <div className="bl-mbook__spine" aria-hidden="true" />
+        </div>
       </div>
 
       <footer className="bl-hero__reader-foot">
+        <button
+          type="button"
+          className="bl-hero__reader-nav"
+          onClick={() => stepPage(-1)}
+          disabled={atStart}
+          aria-label="Page précédente"
+        >
+          <ChevronLeft size={17} aria-hidden="true" />
+        </button>
         <nav className="bl-hero__reader-rail" aria-label="Chapitres du livre">
           {SPREAD_LABELS.map((sp, j) => (
             <button
               key={sp.kicker}
               type="button"
-              className={`bl-hero__reader-dot${j === spread ? ' is-active' : ''}`}
-              onClick={() => apiRef.current?.go(j)}
+              className={`bl-hero__reader-dot${j === shownSpread ? ' is-active' : ''}`}
+              onClick={() => goSpread(j)}
               aria-label={`Aller à : ${sp.kicker} — ${sp.title}`}
-              aria-current={j === spread ? 'step' : undefined}
+              aria-current={j === shownSpread ? 'step' : undefined}
             >
               <span>{String(j + 1).padStart(2, '0')}</span>
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          className="bl-hero__reader-nav"
+          onClick={() => stepPage(1)}
+          disabled={atEnd}
+          aria-label="Page suivante"
+        >
+          <ChevronRight size={17} aria-hidden="true" />
+        </button>
         <span className="bl-hero__reader-count">
-          {String(spread + 1).padStart(2, '0')} / 05
+          {isSingle
+            ? `${String(page + 1).padStart(2, '0')} / ${String(LAST_PAGE + 1).padStart(2, '0')}`
+            : `${String(spread + 1).padStart(2, '0')} / 05`}
         </span>
         <span className="bl-hero__reader-hint bl-hero__reader-hint--desk">
           Glissez la page pour tourner · molette ou flèches · Échap pour fermer

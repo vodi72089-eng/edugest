@@ -119,6 +119,13 @@ export default function BookStage({
     return () => mq.removeEventListener('change', sync)
   }, [])
 
+  /**
+   * Seuil de Doherty : le retour visuel doit arriver sous ~400 ms. Le
+   * défilement « smooth » natif dure souvent plus d'une seconde sur une
+   * longue distance ; on mène donc le défilement nous-mêmes, en 380 ms,
+   * pour que le clic sur un chapitre donne une réponse quasi immédiate.
+   */
+  const scrollTweenRef = useRef<number | null>(null)
   const goToSpread = useCallback((j: number) => {
     const section = sectionRef.current
     if (!section) return
@@ -126,7 +133,32 @@ export default function BookStage({
     const dist = Math.max(1, section.offsetHeight - window.innerHeight)
     const target = top + ((1 + j) / U_MAX) * dist
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: target, behavior: reduce ? 'auto' : 'smooth' })
+    if (scrollTweenRef.current !== null) {
+      cancelAnimationFrame(scrollTweenRef.current)
+      scrollTweenRef.current = null
+    }
+    // `instant` : le CSS global `html { scroll-behavior: smooth }` ne doit pas
+    // transformer chaque pas de notre tween en son propre défilement lissé.
+    const instant = 'instant' as ScrollBehavior
+    if (reduce) {
+      window.scrollTo({ top: target, behavior: instant })
+      return
+    }
+    const from = window.scrollY
+    const delta = target - from
+    const start = performance.now()
+    const DURATION = 380
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / DURATION)
+      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+      window.scrollTo({ top: from + delta * eased, behavior: instant })
+      if (t < 1) {
+        scrollTweenRef.current = requestAnimationFrame(step)
+      } else {
+        scrollTweenRef.current = null
+      }
+    }
+    scrollTweenRef.current = requestAnimationFrame(step)
   }, [])
 
   // La lecture vocale fait défiler la scène jusqu'à la double page lue.
@@ -583,6 +615,10 @@ export default function BookStage({
 
     return () => {
       cancelled = true
+      if (scrollTweenRef.current !== null) {
+        cancelAnimationFrame(scrollTweenRef.current)
+        scrollTweenRef.current = null
+      }
       window.removeEventListener('kelasi:narrate-start', onNarrateStart)
       window.removeEventListener('kelasi:narrate-chunk', onNarrateChunk)
       window.removeEventListener('kelasi:narrate-end', onNarrateEnd)
@@ -644,7 +680,7 @@ export default function BookStage({
                 <button
                   key={sp.kicker}
                   type="button"
-                  className={`bl-stage__dot${j === spread ? ' is-active' : ''}`}
+                  className={`bl-stage__dot${j === spread ? ' is-active' : ''}${j < spread ? ' is-done' : ''}`}
                   onClick={() => goToSpread(j)}
                   aria-label={`Aller à : ${sp.kicker} — ${sp.title}`}
                   aria-current={j === spread ? 'step' : undefined}

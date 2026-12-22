@@ -341,7 +341,11 @@ export default function BookLanding({
   const [province, setProvince] = useState('Toutes provinces')
   const [activeFilter, setActiveFilter] = useState('all')
   const [showMap, setShowMap] = useState(false)
-  const [activeSystemId, setActiveSystemId] = useState<string | null>(null)
+  // Loi de Hick : un choix de moins au départ. Le premier système est déjà
+  // ouvert, le visiteur n'a pas à deviner qu'il faut cliquer une carte.
+  const [activeSystemId, setActiveSystemId] = useState<string | null>(
+    EDUCATIONAL_SYSTEMS_LIST[0]?.id ?? null,
+  )
   const [platformStats, setPlatformStats] = useState({
     schools: 0,
     students: 0,

@@ -2370,6 +2370,9 @@ function LoginView() {
 function Sidebar({ desktopVisible = true, isMobileDevice = false }: { desktopVisible?: boolean; isMobileDevice?: boolean }) {
   const { userRole, userData, currentView, setCurrentView, logout, setDisciplineTab, activeSchoolId, setActiveSchoolId } = useEduGestStore()
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  // Loi de Miller / Hick : ne montrer d'abord que les rubriques essentielles,
+  // le reste sur demande explicite.
+  const [mobileMoreExpanded, setMobileMoreExpanded] = useState(false)
   const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false)
 
   useEffect(() => {
@@ -2863,7 +2866,7 @@ HEAD_TEACHER: [
             </div>
             {mobileMoreItems.length > 0 ? (
               <nav aria-label="Autres sections" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {mobileMoreItems.map(item => (
+                {(mobileMoreExpanded ? mobileMoreItems : mobileMoreItems.slice(0, 8)).map(item => (
                   <button
                     key={item.view}
                     type="button"
@@ -2882,6 +2885,44 @@ HEAD_TEACHER: [
             ) : (
               <p className="rounded-xl border border-white/10 px-3 py-4 text-sm text-white/60">Aucune autre rubrique n’est disponible pour ce rôle.</p>
             )}
+
+            {mobileMoreItems.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setMobileMoreExpanded(v => !v)}
+                aria-expanded={mobileMoreExpanded}
+                className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 text-xs font-semibold text-white/70 transition hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                {mobileMoreExpanded ? 'Réduire' : `Tout afficher (${mobileMoreItems.length})`}
+                <ChevronDown size={14} aria-hidden="true" className={mobileMoreExpanded ? 'rotate-180 transition-transform' : 'transition-transform'} />
+              </button>
+            )}
+
+            {/* Compte : identité + déconnexion toujours accessible sur mobile
+                (elle ne l'était que dans la barre latérale, cachée sur téléphone). */}
+            <div className="mt-4 flex items-center gap-2.5 border-t border-white/10 pt-3">
+              {userData?.profileImageUrl ? (
+                <img src={userData.profileImageUrl} alt="" className="h-9 w-9 shrink-0 rounded-full border border-white/20 object-cover" />
+              ) : (
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white" style={{ background: 'linear-gradient(135deg, oklch(55% 0.15 175), oklch(72% 0.15 65))' }}>
+                  {userData?.initials || '??'}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-semibold text-white/90">{userData?.name || 'Utilisateur'}</div>
+                <div className="truncate text-[11px] text-white/50">
+                  {userRole === 'SUPER_ADMIN_GLOBAL' ? 'Administration plateforme' : (userData?.schoolName || getRoleLabel(userRole!))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setMobileMoreOpen(false); logout() }}
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/12 px-3 text-[12px] font-semibold text-white/80 transition hover:border-[oklch(58%_0.20_25_/_0.5)] hover:bg-[oklch(58%_0.20_25_/_0.12)] hover:text-[oklch(78%_0.16_25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                <LogOut size={14} aria-hidden="true" />
+                Se déconnecter
+              </button>
+            </div>
           </section>
         </div>
       )}

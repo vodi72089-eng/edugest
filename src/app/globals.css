@@ -1537,10 +1537,10 @@
   position: relative;
   width: 100%;
   height: 100%;
-  transform-style: preserve-3d;
-  will-change: transform;
   /* Le fond blanc des séquences 1024p disparaît dans le papier ivoire :
-     seul le livre reste, sans carré ni halo autour. */
+     seul le livre reste, sans carré ni halo autour. Pas de transform 3D ici :
+     sur Safari iOS, mix-blend-mode + preserve-3d peut faire disparaître
+     l'élément. */
   mix-blend-mode: multiply;
 }
 .bl-hero__poster,
@@ -1830,6 +1830,224 @@
 }
 .bl-hero__reader-hint--flat {
   display: none;
+}
+/* Flèches précédent / suivant : visibles uniquement sur le livre mobile. */
+.bl-hero__reader-nav {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid oklch(30% 0.02 200 / 0.16);
+  background: oklch(97.5% 0.014 88 / 0.72);
+  color: oklch(28% 0.024 200);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s var(--bl-ease), border-color 0.2s ease, opacity 0.2s ease;
+}
+.bl-hero__reader-nav:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.bl-hero__reader-nav:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.bl-hero__reader-nav:focus-visible {
+  outline: 2px solid var(--edu-gold);
+  outline-offset: 2px;
+}
+.bl-hero__reader-nav svg {
+  color: var(--edu-gold);
+}
+
+/* Livre mobile : page unique en portrait, couverture et dos visibles,
+   feuilletage 3D (la page courante se rabat vers la gauche). */
+.bl-mbook {
+  --mb-h: min(calc(100svh - 236px), 566px, calc(93vw * 1.4));
+  position: relative;
+  display: none;
+  width: calc(var(--mb-h) * 0.72);
+  height: var(--mb-h);
+  container-type: size;
+  border-radius: 3px 10px 10px 3px;
+  background: oklch(96.6% 0.018 86);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 36px 64px -34px rgba(24, 16, 4, 0.6), 0 12px 26px -16px rgba(24, 16, 4, 0.35),
+    0 2px 4px rgba(24, 16, 4, 0.1);
+}
+/* Couverture verte qui dépasse légèrement autour des pages. */
+.bl-mbook::before {
+  content: '';
+  position: absolute;
+  inset: -6px -8px -10px -9px;
+  z-index: -1;
+  border-radius: 7px 12px 14px 7px;
+  background: linear-gradient(
+    135deg,
+    oklch(33% 0.08 165) 0%,
+    oklch(23% 0.055 176) 52%,
+    oklch(15% 0.035 190) 100%
+  );
+  box-shadow: inset 0 1px 0 oklch(48% 0.08 165 / 0.5), 0 26px 50px -26px rgba(16, 12, 4, 0.55);
+}
+.bl-mbook__stack {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px 10px 10px 3px;
+  overflow: hidden;
+  perspective: 1900px;
+  perspective-origin: 50% 50%;
+}
+.bl-mbook__sheet {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  overflow: hidden;
+  border-radius: 3px 10px 10px 3px;
+  background: var(--bl-paper);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+}
+.bl-mbook__sheet .bl-page {
+  height: 100%;
+}
+.bl-mbook .bl-page,
+.bl-mbook .bl-page--right {
+  padding: 3.2cqh 7.2% 2.4cqh 9.4%;
+  /* Taille du texte proportionnelle au volume : chaque page portrait tient
+     entière, même les plus longues, sans déborder ni être coupée. */
+  font-size: clamp(9px, min(2.36cqh, 3.3cqw), 14px);
+  line-height: 1.45;
+  border-radius: 3px 10px 10px 3px;
+}
+.bl-mbook .bl-page__gutter {
+  display: none;
+}
+.bl-mbook .bl-page--left .bl-page__run {
+  flex-direction: row;
+}
+.bl-mbook .bl-page--left .bl-page__run::after {
+  background: linear-gradient(to right, oklch(68% 0.05 78 / 0.6), transparent);
+}
+.bl-mbook .bl-title {
+  font-size: 2.05em;
+}
+.bl-mbook__shade {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to right,
+    rgba(34, 20, 4, 0.62) 0%,
+    rgba(34, 20, 4, 0.18) 45%,
+    rgba(34, 20, 4, 0) 80%
+  );
+}
+.bl-mbook__spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 41;
+  width: 14px;
+  border-radius: 3px 0 0 3px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    rgba(30, 18, 4, 0.42),
+    rgba(30, 18, 4, 0.08) 55%,
+    rgba(30, 18, 4, 0)
+  );
+}
+/* Le livre mobile est ouvert et lisible d'emblée : tous les mots visibles. */
+.bl-mbook .bw {
+  opacity: 1;
+  filter: none;
+  transition: none;
+}
+/* Livre portrait plus étroit qu'une double page : on resserre les marges et
+   interlignes pour que chaque page tienne entière sans être coupée. */
+.bl-mbook .bl-page__run {
+  margin-bottom: 0.85em;
+}
+.bl-mbook .bl-page__foot {
+  margin-top: 0.7em;
+  padding-top: 0.6em;
+}
+.bl-mbook .bl-eyebrow {
+  margin-bottom: 0.85em;
+}
+.bl-mbook .bl-title {
+  margin-bottom: 0.26em;
+  font-size: 2.08em;
+  line-height: 1.04;
+}
+.bl-mbook .bl-lead {
+  margin-bottom: 0.7em;
+  line-height: 1.42;
+}
+.bl-mbook .bl-subtitle {
+  margin-bottom: 0.5em;
+  font-size: 1.45em;
+}
+.bl-mbook .bl-rule {
+  margin: 0.55em 0 0.65em;
+}
+.bl-mbook .bl-body {
+  margin: 0.6em 0 0.45em;
+  line-height: 1.4;
+}
+.bl-mbook .bl-quote {
+  margin-top: 0.6em;
+  line-height: 1.36;
+}
+.bl-mbook .bl-rows {
+  gap: 0.58em;
+}
+.bl-mbook .bl-row__t {
+  margin-bottom: 0.14em;
+  line-height: 1.2;
+}
+.bl-mbook .bl-row__d {
+  line-height: 1.34;
+}
+.bl-mbook .bl-toc {
+  gap: 0.5em;
+  margin-bottom: 0.75em;
+}
+.bl-mbook .bl-toc__label {
+  font-size: 1.08em;
+}
+.bl-mbook .bl-note {
+  padding-top: 0.55em;
+  font-size: 0.72em;
+  line-height: 1.32;
+}
+.bl-mbook .bl-ledger {
+  gap: 0.5em;
+  margin-bottom: 0.45em;
+}
+.bl-mbook .bl-steps {
+  gap: 0.5em;
+}
+.bl-mbook .bl-card {
+  padding: 0.62em 0.72em;
+}
+.bl-mbook .bl-cards {
+  gap: 0.55em;
+}
+.bl-mbook.is-dragging {
+  cursor: grabbing;
 }
 
 /* ── Le livre : scène épinglée ──────────────────────────────────────────── */
@@ -2404,6 +2622,11 @@
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__reader-foot {
   color: oklch(92% 0.012 90 / 0.44);
+}
+.bl-root[data-bl-theme='ancien'] .bl-hero__reader-nav {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: oklch(92% 0.012 90 / 0.88);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__reader-rail {
   border-color: rgba(255, 255, 255, 0.1);
@@ -3848,8 +4071,9 @@
   }
 }
 
-/* Repli du lecteur du hero : pages empilées, défilement vertical. */
-@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+/* Repli du lecteur du hero : pages empilées, défilement vertical
+   (mouvement réduit, ou repli sans 3D). */
+@media (prefers-reduced-motion: reduce) {
   .bl-hero__reader {
     gap: 0;
     padding: 126px 0 0;
@@ -3961,6 +4185,63 @@
   }
 }
 
+/* Mobile : livre portrait à page unique et feuilletage 3D. */
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .bl-hero__reader {
+    gap: 6px;
+    padding: 126px 0 10px;
+  }
+  .bl-hero__reader-head {
+    align-self: stretch;
+    width: auto;
+    padding: 0 16px 6px;
+  }
+  .bl-hero__reader-kicker {
+    display: none;
+  }
+  .bl-hero__reader-name {
+    font-size: 16px;
+    white-space: normal;
+  }
+  .bl-hero__reader-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 4px 0 8px;
+  }
+  .bl-book.bl-hero__book {
+    display: none;
+  }
+  .bl-mbook {
+    display: block;
+  }
+  .bl-hero__reader-foot {
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    padding: 0 14px;
+  }
+  .bl-hero__reader-rail {
+    gap: 1px;
+    padding: 2px 3px;
+  }
+  .bl-hero__reader-dot {
+    width: 29px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .bl-hero__reader-hint {
+    display: none;
+  }
+  .bl-hero__reader-nav {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+  }
+}
+
 @media (max-width: 900px) {
   .bl-nav {
     padding: 16px 0;
@@ -3975,7 +4256,7 @@
   }
   .bl-hero__grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 34px;
+    gap: 18px;
   }
   .bl-hero__copy {
     max-width: 640px;
@@ -4050,20 +4331,20 @@
     padding-right: 18px;
   }
   .bl-hero {
-    padding: 88px 0 44px;
+    padding: 82px 0 44px;
   }
   .bl-hero__kicker {
-    margin-bottom: 20px;
+    margin-bottom: 14px;
     font-size: 10.5px;
     letter-spacing: 0.18em;
   }
   .bl-hero__title {
-    margin-bottom: 18px;
+    margin-bottom: 14px;
     font-size: clamp(2.05rem, 10.4vw, 2.6rem);
   }
   .bl-hero__actions {
     gap: 10px;
-    margin-top: 26px;
+    margin-top: 20px;
   }
   .bl-hero__actions .bl-btn {
     flex: 1 1 auto;
@@ -4071,8 +4352,8 @@
     font-size: 13.5px;
   }
   .bl-hero__ledger {
-    margin-top: 30px;
-    padding-top: 16px;
+    margin-top: 22px;
+    padding-top: 12px;
   }
   .bl-hero__ledger > div {
     padding: 0 10px;
@@ -4085,7 +4366,7 @@
     font-size: 1.4rem;
   }
   .bl-hero__stage {
-    max-width: 320px;
+    max-width: 292px;
   }
   .bl-nav__word {
     font-size: 1.18rem;
@@ -4129,6 +4410,28 @@
   .bl-sys {
     padding-top: 56px;
     padding-bottom: 56px;
+  }
+}
+
+/* Téléphone : la barre d'outils fixe (Lire le livre / Thème) occupe le haut
+   à droite ; on descend le texte du hero pour dégager le bandeau « Édition »
+   et on resserre les marges pour que le livre reste dans le premier écran. */
+@media (max-width: 600px) {
+  .bl-hero {
+    padding-top: 126px;
+  }
+  .bl-hero__kicker {
+    margin-bottom: 8px;
+  }
+  .bl-hero__title {
+    margin-bottom: 10px;
+  }
+  .bl-hero__actions {
+    margin-top: 14px;
+  }
+  .bl-hero__ledger {
+    margin-top: 10px;
+    padding-top: 8px;
   }
 }
 
