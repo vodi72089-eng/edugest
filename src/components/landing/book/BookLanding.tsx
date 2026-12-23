@@ -382,6 +382,24 @@ export default function BookLanding({
       ) {
         fetch('/api/seed').catch(() => {})
       }
+      // Les chiffres du registre partent EN PARALLÈLE de la liste : ils ne
+      // doivent pas attendre ses trois essais (seuil de Doherty).
+      ;(async () => {
+        try {
+          const statsRes = await fetch('/api/public/stats')
+          const statsJson = await statsRes.json()
+          if (!cancelled && statsJson.data) {
+            setPlatformStats({
+              schools: statsJson.data.schools ?? 0,
+              students: statsJson.data.students ?? 0,
+              families: statsJson.data.families ?? 0,
+            })
+            setStatsReady(true)
+          }
+        } catch (e) {
+          console.error(e)
+        }
+      })()
       // Résistance aux 500 intermittents du Worker : 3 essais, et une panne
       // n'efface jamais la liste déjà affichée.
       let loaded = false
@@ -406,20 +424,6 @@ export default function BookLanding({
       if (cancelled) return
       setLoading(false)
       if (!loaded) setLoadError(true)
-      try {
-        const statsRes = await fetch('/api/public/stats')
-        const statsJson = await statsRes.json()
-        if (!cancelled && statsJson.data) {
-          setPlatformStats({
-            schools: statsJson.data.schools ?? 0,
-            students: statsJson.data.students ?? 0,
-            families: statsJson.data.families ?? 0,
-          })
-          setStatsReady(true)
-        }
-      } catch (e) {
-        console.error(e)
-      }
     }
     loadData()
     return () => {
