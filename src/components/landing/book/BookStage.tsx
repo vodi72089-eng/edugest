@@ -17,6 +17,7 @@ import {
   PageEpilogue,
   SPREAD_LABELS,
 } from './book-pages'
+import { playPageTurn } from './book-sfx'
 import {
   createSequence,
   loadSeqMeta,
@@ -176,6 +177,53 @@ export default function BookStage({
       window.removeEventListener('kelasi:narrate-spread', onNarrate)
   }, [flat, goToSpread])
 
+  // En mode empilé (mobile / mouvement réduit), la lecture guidée fait
+  // défiler jusqu'à la double page lue pour que le livre suive la voix.
+  useEffect(() => {
+    if (!flat) return
+    let raf = 0
+    const onNarrate = (e: Event) => {
+      const spread = (e as CustomEvent<{ spread?: number }>).detail?.spread
+      if (typeof spread !== 'number') return
+      const section = sectionRef.current
+      const page = section?.querySelector<HTMLElement>(
+        `[data-page="${2 * spread + 1}"]`,
+      )
+      if (!section || !page) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const instant = 'instant' as ScrollBehavior
+      const top = page.getBoundingClientRect().top + window.scrollY - 84
+      if (raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+      if (reduce) {
+        window.scrollTo({ top, behavior: instant })
+        return
+      }
+      const from = window.scrollY
+      const delta = top - from
+      const start = performance.now()
+      const DURATION = 420
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / DURATION)
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+        window.scrollTo({ top: from + delta * eased, behavior: instant })
+        if (t < 1) {
+          raf = requestAnimationFrame(step)
+        } else {
+          raf = 0
+        }
+      }
+      raf = requestAnimationFrame(step)
+    }
+    window.addEventListener('kelasi:narrate-spread', onNarrate)
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('kelasi:narrate-spread', onNarrate)
+    }
+  }, [flat])
+
   useEffect(() => {
     if (flat) return
     const section = sectionRef.current
@@ -238,6 +286,10 @@ export default function BookStage({
       last: -1,
       tween: null,
     }
+
+    /* Côté déjà franchi (t ≥ 0,5) de chaque feuillet : sert à déclencher le
+     * son de tourne-page une seule fois par bascule, dans un sens ou l'autre. */
+    const leafTurned = leafEls.map(() => false)
 
     let seq: Sequence | null = null
     let openMeta: SeqMeta = { frames: 44, width: 1000, height: 727 }
@@ -508,6 +560,13 @@ export default function BookStage({
         const leaf = leafEls[i]
         const k = i + 1
         const t = clamp01((s - (k - 0.45)) / 0.45)
+        const turned = t >= 0.5
+        if (turned !== leafTurned[i]) {
+          leafTurned[i] = turned
+          // Le feuillet passe la verticale : bruit de page feutré (muet
+          // pendant la narration pour ne pas couvrir la voix).
+          if (fade >= 1 && !narr.active) playPageTurn(0.82)
+        }
         const angle = -180 * easeInOutCubic(t)
         leaf.style.transform = `rotateY(${angle.toFixed(2)}deg)`
         const z = t <= 0 ? 20 - k : t >= 1 ? k : 30

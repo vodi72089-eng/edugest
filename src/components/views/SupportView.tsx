@@ -5,10 +5,12 @@ import { useEduGestStore, authFetch } from '@/lib/store'
 import { GOLD, TEXT_PRIMARY, TEXT_MUTED_LUXE, SUCCESS, WARNING, DANGER } from '@/lib/constants'
 import { formatDate } from '@/lib/helpers'
 import AppSelect from '@/components/ui/AppSelect'
+import BrandLogo from '@/components/BrandLogo'
 import { toast } from 'sonner'
 import {
   LifeBuoy, Plus, Send, Bot, User, Ticket as TicketIcon, RefreshCw, Search,
   ChevronLeft, MessageSquare, CircleDot, CheckCircle2, XCircle, Clock, Headset, Bug,
+  ArrowUp, RotateCcw, Sparkles, Lock, ShieldCheck,
 } from 'lucide-react'
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -79,18 +81,53 @@ function PriorityPill({ priority }: { priority: string }) {
 }
 
 // ─── Panneau Agent IA ───────────────────────────────────────────────────────
+// Interface d'accueil centrée (logo + accroche) façon assistant moderne, avec
+// un grand champ arrondi : pastilles d'actions réelles + flèche d'envoi.
 function AgentChatPanel() {
   interface Msg { role: 'user' | 'assistant'; content: string }
-  const [messages, setMessages] = useState<Msg[]>([
-    { role: 'assistant', content: 'Bonjour 👋 Je suis l’Agent Kelasi 360. Posez-moi vos questions sur la plateforme : élèves, notes, paiements, passage de classe, espace corporate… Comment puis-je vous aider ?' },
-  ])
+  type Mode = 'chat' | 'agent'
+  interface Access {
+    tier: string
+    agentDaily: number | null
+    usedToday: number
+    remaining: number | null
+    agentModeAllowed: boolean
+  }
+  const [messages, setMessages] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [mode, setMode] = useState<Mode>('chat')
+  const [access, setAccess] = useState<Access | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const hasChat = messages.length > 0
+
+  // Accès, mode Agent autorisé et quota du jour (source : serveur, forfait effectif).
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const res = await authFetch('/api/support/agent')
+        const j = await res.json()
+        if (alive && res.ok && j.data) setAccess(j.data as Access)
+      } catch { /* silencieux : l'envoi revalidera côté serveur */ }
+    })()
+    return () => { alive = false }
+  }, [])
+
+  function switchMode(next: Mode) {
+    if (next === mode) return
+    if (next === 'agent' && access && !access.agentModeAllowed) {
+      toast.error('Le mode Agent est réservé aux forfaits Enterprise (1 000 $) et Corporate (sur mesure). Passez au forfait supérieur depuis Mon Abonnement.', { duration: 6000 })
+      return
+    }
+    setMode(next)
+    setMessages([])
+    setInput('')
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages])
+  }, [messages, sending])
 
   async function send() {
     const text = input.trim()
@@ -100,9 +137,13 @@ function AgentChatPanel() {
     setMessages(prev => [...prev, { role: 'user', content: text }])
     try {
       const history = messages.slice(-10)
-      const res = await authFetch('/api/support/agent', { method: 'POST', body: JSON.stringify({ message: text, history }) })
+      const res = await authFetch('/api/support/agent', { method: 'POST', body: JSON.stringify({ message: text, history, mode }) })
       const j = await res.json()
-      if (res.ok && j.data?.reply) {
+      if (j.data?.quota) setAccess(j.data.quota as Access)
+      if (!res.ok && j.code === 'AGENT_MODE_LOCKED' && mode === 'agent') {
+        setMode('chat')
+        setMessages(prev => [...prev, { role: 'assistant', content: j.error || 'Le mode Agent n’est pas disponible pour votre forfait.' }])
+      } else if (res.ok && j.data?.reply) {
         setMessages(prev => [...prev, { role: 'assistant', content: j.data.reply }])
       } else {
         setMessages(prev => [...prev, { role: 'assistant', content: j.error || 'Une erreur est survenue — réessayez ou ouvrez un ticket.' }])
@@ -129,9 +170,10 @@ function AgentChatPanel() {
     try {
       const res = await authFetch('/api/support/agent', {
         method: 'POST',
-        body: JSON.stringify({ message: desc, history: messages.slice(-10), reportBug: true }),
+        body: JSON.stringify({ message: desc, history: messages.slice(-10), reportBug: true, mode }),
       })
       const j = await res.json()
+      if (j.data?.quota) setAccess(j.data.quota as Access)
       if (res.ok && j.data?.bugTicketRef) {
         setInput('')
         setMessages(prev => [...prev, {
@@ -149,69 +191,178 @@ function AgentChatPanel() {
     }
   }
 
-  return (
-    <div className="rounded-2xl border overflow-hidden flex flex-col" style={{ borderColor: 'oklch(92% 0.01 175)', background: 'white', height: 'calc(100vh - 220px)', minHeight: 420 }}>
-      <div className="flex items-center gap-3 px-4 py-3 border-b" style={{ borderColor: 'oklch(93% 0.01 175)' }}>
-        <span className="grid place-items-center w-9 h-9 rounded-xl" style={{ background: 'oklch(95% 0.05 65)' }}>
-          <Bot size={18} style={{ color: GOLD }} />
-        </span>
-        <div>
-          <p className="text-sm font-bold leading-tight" style={{ color: TEXT_PRIMARY }}>Agent Kelasi 360</p>
-          <p className="text-[11px]" style={{ color: TEXT_MUTED_LUXE }}>Réponses immédiates sur la plateforme · 24/7</p>
-        </div>
-      </div>
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3" style={{ maxHeight: 'calc(100% - 120px)' }}>
-        {messages.map((m, i) => (
-          <div key={i} className={`flex gap-2.5 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
-            <span className="shrink-0 grid place-items-center w-7 h-7 rounded-lg mt-0.5" style={m.role === 'user' ? { background: 'oklch(93% 0.01 175)' } : { background: 'oklch(95% 0.05 65)' }}>
-              {m.role === 'user' ? <User size={14} style={{ color: TEXT_MUTED_LUXE }} /> : <Bot size={14} style={{ color: GOLD }} />}
-            </span>
-            <div className={`max-w-[85%] sm:max-w-[75%] px-3.5 py-2.5 rounded-2xl text-[13px] leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
-              style={m.role === 'user' ? { background: 'oklch(95% 0.05 65)', color: 'oklch(25% 0.05 65)' } : { background: 'oklch(96% 0.008 175)', color: TEXT_PRIMARY }}>
-              {m.content}
-            </div>
-          </div>
-        ))}
-        {sending && (
-          <div className="flex gap-2.5">
-            <span className="shrink-0 grid place-items-center w-7 h-7 rounded-lg mt-0.5" style={{ background: 'oklch(95% 0.05 65)' }}><Bot size={14} style={{ color: GOLD }} /></span>
-            <div className="px-4 py-3 rounded-2xl rounded-tl-sm" style={{ background: 'oklch(96% 0.008 175)' }}>
-              <span className="flex gap-1">
-                <CircleDot size={10} className="animate-bounce" style={{ color: GOLD }} />
-                <CircleDot size={10} className="animate-bounce [animation-delay:120ms]" style={{ color: GOLD }} />
-                <CircleDot size={10} className="animate-bounce [animation-delay:240ms]" style={{ color: GOLD }} />
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="p-3 border-t flex gap-2" style={{ borderColor: 'oklch(93% 0.01 175)' }}>
-        <input
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-          placeholder="Posez votre question à l'agent…"
-          className="flex-1 px-4 py-2.5 rounded-xl text-sm outline-none border focus:border-[oklch(72%_0.15_65)] transition"
-          style={{ borderColor: 'oklch(90% 0.01 175)', color: TEXT_PRIMARY, background: 'oklch(98% 0.005 175)' }}
-        />
+  const composer = (
+    <div
+      className="w-full rounded-[26px] border px-4 pt-3.5 pb-3 transition focus-within:shadow-[0_10px_30px_-18px_oklch(55%_0.12_175)]"
+      style={{ borderColor: 'oklch(90% 0.01 175)', background: 'oklch(98.5% 0.004 175)' }}
+    >
+      <textarea
+        value={input}
+        onChange={e => setInput(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+        placeholder={mode === 'agent'
+          ? 'Décrivez le problème à résoudre (écran, message d’erreur, classe ou élève concerné)…'
+          : 'Posez votre question à l’Agent Kelasi 360…'}
+        rows={Math.min(4, Math.max(1, input.split('\n').length))}
+        className="w-full bg-transparent text-sm sm:text-[15px] leading-relaxed outline-none resize-none placeholder:opacity-70"
+        style={{ color: TEXT_PRIMARY }}
+      />
+      <div className="flex items-center gap-2 mt-2">
         <button
-          onClick={send} disabled={sending || !input.trim()}
-          className="px-4 rounded-xl grid place-items-center transition disabled:opacity-40"
-          style={{ background: GOLD }}
-          aria-label="Envoyer au agent"
-        >
-          <Send size={16} color="#0a0f0d" />
-        </button>
-        <button
+          type="button"
           onClick={reportBug} disabled={sending || reporting}
-          className="px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-semibold transition disabled:opacity-40 border"
-          style={{ borderColor: 'oklch(90% 0.01 175)', color: TEXT_MUTED_LUXE }}
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold border transition hover:opacity-85 disabled:opacity-40"
+          style={{ borderColor: 'oklch(90% 0.01 175)', color: TEXT_MUTED_LUXE, background: 'white' }}
           title="Envoyer un rapport de bug à l'équipe (avec la conversation)"
         >
           <Bug size={14} />
-          <span className="hidden sm:inline">{reporting ? 'Envoi…' : 'Signaler un bug'}</span>
+          <span>{reporting ? 'Envoi…' : 'Signaler un bug'}</span>
+        </button>
+        {hasChat && (
+          <button
+            type="button"
+            onClick={() => { setMessages([]); setInput('') }}
+            disabled={sending}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold border transition hover:opacity-85 disabled:opacity-40"
+            style={{ borderColor: 'oklch(90% 0.01 175)', color: TEXT_MUTED_LUXE, background: 'white' }}
+            title="Effacer la conversation et revenir à l'accueil"
+          >
+            <RotateCcw size={13} />
+            <span className="hidden sm:inline">Nouvelle conversation</span>
+          </button>
+        )}
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={send} disabled={sending || !input.trim()}
+          className="shrink-0 grid place-items-center w-10 h-10 rounded-full transition disabled:opacity-40"
+          style={{ background: input.trim() && !sending ? GOLD : 'oklch(90% 0.01 175)' }}
+          aria-label="Envoyer au agent"
+        >
+          <ArrowUp size={18} color={input.trim() && !sending ? '#0a0f0d' : 'oklch(58% 0.01 175)'} />
         </button>
       </div>
+    </div>
+  )
+
+  const agentLocked = access != null && !access.agentModeAllowed
+  const quotaLabel = !access
+    ? null
+    : access.agentDaily == null
+      ? 'Questions illimitées'
+      : `${access.usedToday}/${access.agentDaily} questions aujourd’hui`
+
+  return (
+    <div className="rounded-3xl border overflow-hidden flex flex-col" style={{ borderColor: 'oklch(92% 0.01 175)', background: 'white', height: 'calc(100vh - 220px)', minHeight: 460 }}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 sm:px-4 py-2.5 border-b" style={{ borderColor: 'oklch(93% 0.01 175)' }}>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BrandLogo height={30} variant="full" />
+          <div className="min-w-0 hidden sm:block">
+            <p className="text-sm font-bold leading-tight" style={{ color: TEXT_PRIMARY }}>Agent Kelasi 360</p>
+            <p className="text-[11px] truncate" style={{ color: TEXT_MUTED_LUXE }}>
+              {mode === 'agent'
+                ? 'Analyse du compte + documentation complète · forfaits Enterprise & Corporate'
+                : 'Réponses immédiates sur la plateforme · 24/7'}
+            </p>
+          </div>
+        </div>
+        <span className="flex-1" />
+        {quotaLabel && (
+          <span className="text-[11px] font-medium whitespace-nowrap" style={{ color: TEXT_MUTED_LUXE }} title="Questions Agent IA restantes aujourd’hui">
+            {quotaLabel}
+          </span>
+        )}
+        <div role="tablist" aria-label="Mode de l’Agent IA" className="inline-flex items-center p-0.5 rounded-full border" style={{ borderColor: 'oklch(90% 0.01 175)', background: 'oklch(98.5% 0.004 175)' }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'chat'}
+            onClick={() => switchMode('chat')}
+            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-bold transition"
+            style={mode === 'chat'
+              ? { background: GOLD, color: '#0a0f0d' }
+              : { color: TEXT_MUTED_LUXE }}
+          >
+            <MessageSquare size={12} />
+            Chat
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'agent'}
+            onClick={() => switchMode('agent')}
+            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-bold transition"
+            style={mode === 'agent'
+              ? { background: GOLD, color: '#0a0f0d' }
+              : { color: TEXT_MUTED_LUXE }}
+            title={agentLocked ? 'Mode Agent — réservé aux forfaits Enterprise et Corporate' : 'Mode Agent — résolution de problèmes avancée'}
+          >
+            {mode === 'agent' ? <ShieldCheck size={12} /> : <Sparkles size={12} />}
+            Agent
+            {agentLocked && <Lock size={10} />}
+          </button>
+        </div>
+      </div>
+
+      {!hasChat ? (
+        <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 overflow-y-auto">
+          <div className="w-full max-w-2xl flex flex-col items-center text-center">
+            <BrandLogo height={72} className="mb-5" />
+            <h2 className="text-xl sm:text-[26px] font-extrabold tracking-tight leading-tight" style={{ color: TEXT_PRIMARY }}>
+              {mode === 'agent' ? 'Décrivez le problème, je le règle avec vous.' : 'Je suis prêt quand vous l’êtes.'}
+            </h2>
+            <p className="text-xs sm:text-sm mt-2 mb-3 max-w-lg" style={{ color: TEXT_MUTED_LUXE }}>
+              {mode === 'agent'
+                ? 'Mode Agent : j’analyse le compte de votre école (forfait, effectifs, année active, abonnement) et la documentation complète pour établir un diagnostic et des étapes précises.'
+                : 'Élèves, notes, paiements, passage de classe, espace corporate — posez votre question, l’Agent Kelasi 360 vous répond immédiatement.'}
+            </p>
+            {mode === 'agent' && (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold mb-5 px-2.5 py-1 rounded-full" style={{ background: 'oklch(97% 0.03 65)', color: 'oklch(50% 0.12 65)' }}>
+                <ShieldCheck size={12} /> Résolution avancée — forfaits Enterprise &amp; Corporate
+              </p>
+            )}
+            {mode === 'chat' && <span className="mb-3" />}
+            {composer}
+            <p className="text-[11px] mt-3" style={{ color: TEXT_MUTED_LUXE }}>
+              Réponses générées par IA · vérifiez les informations sensibles
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5">
+            <div className="max-w-2xl mx-auto space-y-4">
+              {messages.map((m, i) => (
+                <div key={i} className={`flex gap-2.5 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                  <span className="shrink-0 grid place-items-center w-7 h-7 rounded-lg mt-0.5 overflow-hidden"
+                    style={m.role === 'user' ? { background: 'oklch(93% 0.01 175)' } : { background: 'white', border: '1px solid oklch(93% 0.01 175)' }}>
+                    {m.role === 'user' ? <User size={14} style={{ color: TEXT_MUTED_LUXE }} /> : <BrandLogo height={20} variant="mark" />}
+                  </span>
+                  <div className={`max-w-[85%] sm:max-w-[78%] px-4 py-2.5 rounded-2xl text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
+                    style={m.role === 'user' ? { background: 'oklch(95% 0.05 65)', color: 'oklch(25% 0.05 65)' } : { color: TEXT_PRIMARY }}>
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+              {sending && (
+                <div className="flex gap-2.5">
+                  <span className="shrink-0 grid place-items-center w-7 h-7 rounded-lg mt-0.5 overflow-hidden" style={{ background: 'white', border: '1px solid oklch(93% 0.01 175)' }}>
+                    <BrandLogo height={20} variant="mark" />
+                  </span>
+                  <div className="px-4 py-3 flex items-center gap-1">
+                    <CircleDot size={10} className="animate-bounce" style={{ color: GOLD }} />
+                    <CircleDot size={10} className="animate-bounce [animation-delay:120ms]" style={{ color: GOLD }} />
+                    <CircleDot size={10} className="animate-bounce [animation-delay:240ms]" style={{ color: GOLD }} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+            <div className="max-w-2xl mx-auto">{composer}</div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

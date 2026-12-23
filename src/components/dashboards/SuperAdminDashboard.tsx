@@ -5,7 +5,7 @@ import { useEduGestStore, authFetch, ViewType } from '@/lib/store'
 import {
   Users, School, AlertTriangle, Clock, BarChart3, UserPlus, MessageSquare,
   CreditCard, Megaphone, Filter, Building2, GraduationCap, DollarSign, Ban,
-  LayoutDashboard, TrendingUp, Award, Shield
+  LayoutDashboard, TrendingUp, Award, Shield, ChevronDown, MonitorSmartphone
 } from 'lucide-react'
 import { AnimatedIcon } from '@/components/animated/animated-icon'
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts'
@@ -36,13 +36,71 @@ interface AdminAnalytics {
   recentStudents: { id: string; firstName: string; lastName: string; matricule: string; photoUrl?: string; createdAt: string; school: { name: string; shortName: string; city: string } | null; class: { name: string } | null }[]
 }
 
+interface LiveSession {
+  sid: string
+  userId: string
+  createdAt: string
+  lastUsedAt: string
+  expiresAt: string
+  userAgent: string
+  ip: string
+  screen: string
+  gpu: string
+  battery: string
+  languages: string
+  timezone: string
+  memory: string
+  cores: string
+  network: string
+  location: { city?: string; region?: string; country?: string } | null
+  user: {
+    name: string
+    email: string
+    role: string
+    school: { name: string; shortName: string; city: string } | null
+  } | null
+}
+
+function sessionCity(s: LiveSession): string {
+  const loc = s.location
+  if (loc && typeof loc === 'object') {
+    const label = [loc.city, loc.region, loc.country].filter(Boolean).join(', ')
+    if (label) return label
+  }
+  return s.ip || 'Localisation inconnue'
+}
+
+function sessionDevice(ua: string): string {
+  if (!ua) return 'Appareil inconnu'
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS'
+  if (/Android/i.test(ua)) return 'Android'
+  if (/Windows/i.test(ua)) return 'Windows'
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'macOS'
+  if (/Linux/i.test(ua)) return 'Linux'
+  return 'Navigateur'
+}
+
+function timeAgo(value: string): string {
+  const sec = Math.max(0, (Date.now() - new Date(value).getTime()) / 1000)
+  if (sec < 60) return "à l'instant"
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `il y a ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `il y a ${h} h`
+  return `il y a ${Math.floor(h / 24)} j`
+}
+
 export default function SuperAdminDashboard() {
   const { userData, setCurrentView, userRole } = useEduGestStore()
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [cityFilter, setCityFilter] = useState('')
-  const [activeTab, setActiveTab] = useState<'overview' | 'schools' | 'debts' | 'blacklist' | 'activity'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'schools' | 'debts' | 'blacklist' | 'activity' | 'sessions'>('overview')
   const [schoolStats, setSchoolStats] = useState<Record<string, unknown> | null>(null)
+  /* Sessions en direct : tout ce que la plateforme sait d'une connexion
+     (appareil, réseau, écran, position approximative) pour l'admin principal. */
+  const [sessions, setSessions] = useState<LiveSession[] | null>(null)
+  const [openSession, setOpenSession] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -62,6 +120,21 @@ export default function SuperAdminDashboard() {
       authFetch(`/api/stats?schoolId=${userData.schoolId}`).then(r => r.json()).then(j => { setSchoolStats(j.data) }).catch(() => {})
     }
   }, [userData?.schoolId])
+
+  // Sessions en direct : rafraîchies toutes les 20 s tant que l'onglet est ouvert.
+  useEffect(() => {
+    if (activeTab !== 'sessions' || userRole !== 'SUPER_ADMIN_GLOBAL') return
+    let cancelled = false
+    const load = () => {
+      authFetch('/api/admin/sessions')
+        .then(r => (r.ok ? r.json() : null))
+        .then(j => { if (!cancelled && Array.isArray(j?.data)) setSessions(j.data) })
+        .catch(() => {})
+    }
+    load()
+    const id = setInterval(load, 20000)
+    return () => { cancelled = true; clearInterval(id) }
+  }, [activeTab, userRole])
 
   // School-admin specific dashboard (only for non-global roles with a school)
   if (userData?.schoolId && userRole !== 'SUPER_ADMIN_GLOBAL') {
@@ -185,6 +258,7 @@ export default function SuperAdminDashboard() {
           { key: 'debts' as const, label: 'Dettes & Soldes', icon: <CreditCard size={14} /> },
           { key: 'blacklist' as const, label: 'Listes disciplinaires', icon: <Ban size={14} /> },
           { key: 'activity' as const, label: 'Activités récentes', icon: <Clock size={14} /> },
+          { key: 'sessions' as const, label: 'Sessions en direct', icon: <MonitorSmartphone size={14} /> },
         ].map(tab => (
           <button
             key={tab.key}
@@ -673,6 +747,81 @@ export default function SuperAdminDashboard() {
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* ===== SESSIONS EN DIRECT ===== */}
+          {activeTab === 'sessions' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="text-[15px] font-semibold" style={{ color: TEXT_PRIMARY }}>Sessions en direct</div>
+                  <div className="text-xs" style={{ color: TEXT_MUTED_LUXE }}>Toutes les connexions actives, tous appareils et toutes écoles</div>
+                </div>
+                <span className="text-[11px] font-semibold px-3 py-1.5 rounded-full" style={{ background: GOLD_SOFT, color: TEXT_PRIMARY }}>
+                  {sessions?.length ?? 0} active(s)
+                </span>
+              </div>
+
+              {sessions === null ? (
+                <div className="space-y-2">
+                  {[...Array(3)].map((_, i) => <div key={i} className="h-20 rounded-2xl animate-pulse" style={{ background: 'oklch(95% 0.01 175)' }} />)}
+                </div>
+              ) : sessions.length === 0 ? (
+                <div className="bg-white border border-[oklch(90%_0.01_175)] rounded-2xl p-10 text-center">
+                  <MonitorSmartphone size={30} className="mx-auto mb-3" style={{ color: GOLD }} />
+                  <p className="font-semibold text-sm" style={{ color: TEXT_PRIMARY }}>Aucune session active</p>
+                  <p className="text-xs mt-1" style={{ color: TEXT_MUTED_LUXE }}>Les connexions apparaîtront ici dès qu&apos;un utilisateur se connectera.</p>
+                </div>
+              ) : sessions.map(s => {
+                const open = openSession === s.sid
+                return (
+                  <div key={s.sid} className="bg-white border border-[oklch(90%_0.01_175)] rounded-2xl shadow-sm overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenSession(open ? null : s.sid)}
+                      aria-expanded={open}
+                      className="w-full text-left p-4 flex items-center gap-3"
+                    >
+                      <div className="w-10 h-10 rounded-full grid place-items-center shrink-0 text-white font-bold text-[13px]" style={{ background: `linear-gradient(135deg, ${ACCENT}, ${GOLD})` }}>
+                        {getInitials(s.user?.name || 'Visiteur')}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-[14px]" style={{ color: TEXT_PRIMARY }}>{s.user?.name || 'Visiteur'}</span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: IVORY, color: TEXT_MUTED_LUXE }}>{s.user?.role || 'ANONYME'}</span>
+                        </div>
+                        <div className="text-[12px] truncate" style={{ color: TEXT_MUTED_LUXE }}>
+                          {s.user?.school?.shortName || s.user?.school?.name || s.user?.email || 'Hors école'} · {sessionCity(s)} · {sessionDevice(s.userAgent)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[11px]" style={{ color: TEXT_MUTED_LUXE }}>{timeAgo(s.lastUsedAt)}</div>
+                        <ChevronDown size={15} className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`} style={{ color: TEXT_MUTED_LUXE }} />
+                      </div>
+                    </button>
+                    {open && (
+                      <div className="border-t px-4 py-3 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2.5 text-[12px]" style={{ borderColor: 'oklch(90% 0.01 175)' }}>
+                        {([
+                          ['IP', s.ip], ['Écran', s.screen], ['GPU', s.gpu],
+                          ['Mémoire', s.memory], ['Cœurs', s.cores], ['Batterie', s.battery],
+                          ['Langues', s.languages], ['Fuseau', s.timezone], ['Réseau', s.network],
+                          ['Connexion', formatDate(s.createdAt)], ['Expire', formatDate(s.expiresAt)],
+                        ] as Array<[string, string]>).map(([label, value]) => value ? (
+                          <div key={label} className="min-w-0">
+                            <div className="text-[10px] uppercase tracking-wider" style={{ color: TEXT_MUTED_LUXE }}>{label}</div>
+                            <div className="truncate" style={{ color: TEXT_PRIMARY }} title={String(value)}>{String(value)}</div>
+                          </div>
+                        ) : null)}
+                        <div className="col-span-2 sm:col-span-3 min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider" style={{ color: TEXT_MUTED_LUXE }}>Navigateur</div>
+                          <div className="break-words text-[11px]" style={{ color: TEXT_PRIMARY }}>{s.userAgent || '—'}</div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </>

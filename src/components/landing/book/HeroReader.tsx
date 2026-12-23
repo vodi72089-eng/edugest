@@ -16,6 +16,7 @@ import {
   PageEpilogue,
   SPREAD_LABELS,
 } from './book-pages'
+import { playPageTurn } from './book-sfx'
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Le livre ouvert du hero : une fois la couverture ouverte (séquence
@@ -184,6 +185,8 @@ export default function HeroReader({
     const go = (next: number, dur = 0.8) => {
       const target = Math.max(0, Math.min(LAST, next))
       if (target === current) return
+      // Un feuillet (ou plusieurs) se tourne : léger frouch de papier.
+      playPageTurn(Math.abs(target - current) > 1 ? 1.1 : 0.95)
       if (isFlat()) {
         current = target
         setSpread(target)
@@ -222,6 +225,8 @@ export default function HeroReader({
 
     const settle = (k: number, dest: number, dur: number, nextSpread: number | null) => {
       killTweens()
+      // Glissement relâché au-delà du seuil : la page se tourne pour de bon.
+      if (nextSpread !== null) playPageTurn(0.9)
       setLock(dur * 1000 + 80)
       const apply = () => {
         angles[k - 1] = dest
@@ -443,6 +448,7 @@ export default function HeroReader({
     const settle = (k: number, dest: number, dur: number, commit: number | null) => {
       killTweens()
       live = k
+      if (commit !== null) playPageTurn(0.88)
       setLock(dur * 1000 + 60)
       tweens.push(
         gsap.to(angles, {
@@ -470,6 +476,7 @@ export default function HeroReader({
       killTweens()
       window.clearTimeout(lockTimer)
       const from = current
+      playPageTurn(next > from ? 1 : 0.9)
       current = next
       setPage(next)
       if (next > from) {

@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { requireAuth, sanitizeError } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
-import { SUBSCRIPTION_PRICES } from '@/lib/subscription';
+import { SUBSCRIPTION_PRICES, getSubscriptionEndDate } from '@/lib/subscription';
 
 /**
  * POST /api/payments/subscription/renew
@@ -86,8 +86,7 @@ export async function POST(request: NextRequest) {
 
     const amount = SUBSCRIPTION_PRICES[tier];
     const now = new Date();
-    const endDate = new Date(now);
-    endDate.setMonth(endDate.getMonth() + 1); // 1 month subscription
+    const endDate = getSubscriptionEndDate(now); // 30 jours
 
     // Update school subscription
     await db.school.update({

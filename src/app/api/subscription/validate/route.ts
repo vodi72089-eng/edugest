@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, sanitizeError } from '@/lib/auth';
 import { archiveExcessStudents, restoreArchivedStudents } from '@/lib/archive';
+import { getSubscriptionEndDate } from '@/lib/subscription';
 
 export async function POST(request: NextRequest) {
   try {
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
         subscriptionTier: newTier,
         subscriptionStatus: 'ACTIVE',
         subscriptionStartDate: new Date(),
-        subscriptionEndDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        subscriptionEndDate: getSubscriptionEndDate(new Date()),
       },
     });
 

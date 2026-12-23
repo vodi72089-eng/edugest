@@ -9,6 +9,15 @@
  *
  * Les fonctions qui interrogent la base sont dans ./subscription-server.
  */
+/** Durée d'un cycle d'abonnement payant : 30 jours (et non « un mois calendaire »). */
+export const SUBSCRIPTION_DURATION_DAYS = 30;
+export const SUBSCRIPTION_DURATION_MS = SUBSCRIPTION_DURATION_DAYS * 24 * 60 * 60 * 1000;
+
+/** Date de fin d'abonnement à partir d'une date de début (30 jours). */
+export function getSubscriptionEndDate(start: Date = new Date()): Date {
+  return new Date(start.getTime() + SUBSCRIPTION_DURATION_MS);
+}
+
 export const SUBSCRIPTION_PRICES: Record<string, number> = {
   FREEMIUM: 0,
   ESSENTIEL: 100,
@@ -71,6 +80,7 @@ export interface TierLimits {
   canUseCustomWhatsappApi: boolean; // API WhatsApp perso (BYO) — Professionnel+
   maxPhotos: number;            // Galerie photo publique (Corporate = illimité)
   agentDaily: number;           // Questions/jour/compte à l'Agent IA (contrôle plateforme)
+  agentMode: boolean;           // Mode « Agent » (résolution de problèmes avancée) — ENTERPRISE / CORPORATE uniquement
 }
 
 export function getTierLimits(tier: string): TierLimits {
@@ -87,6 +97,7 @@ export function getTierLimits(tier: string): TierLimits {
       canUseCustomWhatsappApi: false,
       maxPhotos: 1,
       agentDaily: 3,
+      agentMode: false,
     },
     ESSENTIEL: {
       maxStudents: 250,
@@ -100,6 +111,7 @@ export function getTierLimits(tier: string): TierLimits {
       canUseCustomWhatsappApi: false,
       maxPhotos: 5,
       agentDaily: 10,
+      agentMode: false,
     },
     STANDARD: {
       maxStudents: 1000,
@@ -113,6 +125,7 @@ export function getTierLimits(tier: string): TierLimits {
       canUseCustomWhatsappApi: false,
       maxPhotos: 10,
       agentDaily: 20,
+      agentMode: false,
     },
     PREMIUM: {
       maxStudents: 2500,
@@ -126,6 +139,7 @@ export function getTierLimits(tier: string): TierLimits {
       canUseCustomWhatsappApi: true,
       maxPhotos: 25,
       agentDaily: 30,
+      agentMode: false,
     },
     ENTERPRISE: {
       maxStudents: 99999,
@@ -139,6 +153,7 @@ export function getTierLimits(tier: string): TierLimits {
       canUseCustomWhatsappApi: true,
       maxPhotos: 40,
       agentDaily: 50,
+      agentMode: true,
     },
     CORPORATE: {
       maxStudents: 999999,
@@ -152,6 +167,7 @@ export function getTierLimits(tier: string): TierLimits {
       canUseCustomWhatsappApi: true,
       maxPhotos: 999999,
       agentDaily: 100,
+      agentMode: true,
     },
   };
   return limits[tier] || limits.FREEMIUM;
@@ -170,6 +186,13 @@ export const TEACHER_ROLES = ['TEACHER','HEAD_TEACHER'];
 
 export function canTierConfigPayments(tier: string): boolean {
   return getTierLimits(tier).canConfigPayments;
+}
+
+/** Forfaits donnant accès au mode « Agent » de l'Agent IA (résolution avancée). */
+export const AGENT_MODE_TIERS = ['ENTERPRISE', 'CORPORATE'] as const;
+
+export function canUseAgentMode(tier: string): boolean {
+  return getTierLimits(tier).agentMode;
 }
 
 // Ordre des tiers pour déterminer le minimum requis

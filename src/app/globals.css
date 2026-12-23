@@ -1477,8 +1477,11 @@
   text-wrap: balance;
 }
 .bl-hero__title em {
-  font-style: italic;
-  font-weight: 500;
+  /* Comico (Fontshare) pour le mot d'accent, en doré. */
+  font-family: var(--font-comico), 'Comico', var(--font-playfair), 'Playfair Display', serif;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--edu-gold);
   white-space: nowrap;
 }
@@ -4859,9 +4862,8 @@
   display: flex;
   position: relative;
 }
-.k-send__state--default span:nth-child(4) {
-  margin-right: 5px;
-}
+/* (l'espacement du 4e caractère de l'original a été retiré : avec nos libellés
+   français il coupait les mots, « Se c onnecter », « Crée r mon école ».) */
 .k-send__state--sent {
   display: none;
 }
@@ -4971,14 +4973,31 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  backdrop-filter: blur(1em) brightness(6);
+  /* Plus fin et plus discret que l'original : petites pastilles de 1 px sur
+     une trame de 5 px, luminosité contenue. */
+  backdrop-filter: blur(0.7em) brightness(2.4);
   background-image: radial-gradient(
     circle at 50% 50%,
     #0000 0,
-    #0000 2px,
-    hsl(0 0 4%) 2px
+    #0000 1px,
+    hsl(0 0 4%) 1px
   );
-  background-size: 8px 8px;
+  background-size: 5px 5px;
+}
+/* Halo qui suit le curseur : le motif réagit au pointeur comme sur Antigravity. */
+.k-starfield::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    120px circle at var(--mx, 50%) var(--my, 40%),
+    oklch(72% 0.15 65 / 0.3),
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+  transition: background 0.12s linear;
 }
 @keyframes k-starfield-drift {
   0% {
@@ -5071,4 +5090,74 @@
     order: var(--sys-order, 999);
     margin-top: 4px;
   }
+}
+
+/* Petit cercle de curseur (landing, pointeur fin uniquement). */
+.k-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid oklch(72% 0.15 65 / 0.9);
+  background: oklch(72% 0.15 65 / 0.14);
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform;
+  transition: width 0.25s var(--bl-ease), height 0.25s var(--bl-ease),
+    background-color 0.25s ease, border-color 0.25s ease;
+}
+.k-cursor.is-active {
+  width: 30px;
+  height: 30px;
+  background: oklch(72% 0.15 65 / 0.1);
+  border-color: oklch(72% 0.15 65 / 0.55);
+}
+.k-cursor.is-down {
+  width: 8px;
+  height: 8px;
+  background: oklch(72% 0.15 65 / 0.3);
+}
+
+/* Ampoule « page en clair » des pages publiques sombres. */
+.k-page-bulb {
+  position: fixed;
+  right: 14px;
+  top: 88px;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(20, 30, 26, 0.75);
+  color: oklch(72% 0.15 65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+  transition: background-color 0.25s ease, color 0.25s ease,
+    border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.k-page-bulb:hover {
+  border-color: oklch(72% 0.15 65 / 0.6);
+}
+.k-page-bulb.is-on {
+  background: oklch(97% 0.05 82);
+  border-color: oklch(72% 0.15 65 / 0.55);
+  color: oklch(52% 0.14 62);
+  box-shadow: 0 0 22px oklch(72% 0.15 65 / 0.5),
+    0 12px 28px -14px rgba(0, 0, 0, 0.45);
+}
+/* Page entière en clair : inversion des couleurs, teintes conservées. */
+html.k-page-light body {
+  filter: invert(1) hue-rotate(180deg);
+  background: #fff;
+}
+/* Les éléments flottants restent lisibles (ils sont ré-inversés). */
+html.k-page-light [aria-label='Consentement aux cookies'],
+html.k-page-light [data-sonner-toaster],
+html.k-page-light .k-page-bulb {
+  filter: invert(1) hue-rotate(180deg);
 }

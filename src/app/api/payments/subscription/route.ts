@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { requireRole, sanitizeError } from '@/lib/auth';
+import { getSubscriptionEndDate } from '@/lib/subscription';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
@@ -27,8 +28,7 @@ export async function POST(request: NextRequest) {
 
     // Mettre à jour le tier d'abonnement de l'école avec les dates
     const now = new Date();
-    const endDate = new Date(now);
-    endDate.setMonth(endDate.getMonth() + 1); // 1 month from now
+    const endDate = getSubscriptionEndDate(now); // 30 jours
 
     await db.school.update({
       where: { id: schoolId },

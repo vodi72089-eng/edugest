@@ -7,6 +7,7 @@ import {
   QrCode, Clock, Loader2, X, Minus, Plus, Lock, Phone, UserRound,
 } from 'lucide-react';
 import AppSelect from '@/components/ui/AppSelect';
+import PageLightBulb from '@/components/PageLightBulb';
 
 interface SchoolInfo { name: string; shortName: string; logo: string | null; city: string; address: string }
 interface ClassInfo { id: string; name: string }
@@ -194,6 +195,7 @@ export default function FindChildPage() {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(160deg, #0a0f0d 0%, #0b1613 40%, #0d1f1a 100%)' }}>
+      <PageLightBulb />
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 py-5">
         <div className="flex items-center gap-2.5">

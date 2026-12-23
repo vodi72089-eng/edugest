@@ -187,21 +187,26 @@ export const SPEECH_PITCH = 1
 
 /* ── Fond musical doux (Web Audio, sans fichier) ────────────────────────── */
 
-// Progression lente en do majeur, registre grave et chaleureux.
+// Progression lente et chaleureuse en do majeur (septièmes adoucies).
 const CHORDS: number[][] = [
   [130.81, 196.0, 246.94, 329.63], // do majeur 7
   [110.0, 164.81, 196.0, 261.63], // la mineur 7
-  [87.31, 130.81, 174.61, 220.0], // fa majeur
+  [87.31, 130.81, 174.61, 220.0], // fa majeur 7
   [98.0, 146.83, 196.0, 246.94], // sol
+  [82.41, 123.47, 164.81, 196.0], // mi mineur 7
+  [110.0, 146.83, 174.61, 261.63], // ré mineur 7
 ]
 
-const MASTER_LEVEL = 0.07
-const PAD_LEVEL = 0.085
+const MASTER_LEVEL = 0.115
+const PAD_LEVEL = 0.062
+/** Notes cristallines, dans le registre clair de l'accord courant. */
+const BELL_LEVEL = 0.03
 
 export class AmbientScore {
   private ctx: AudioContext | null = null
   private master: GainNode | null = null
   private pad: OscillatorNode[] = []
+  private lfo: OscillatorNode | null = null
   private chordTimer = 0
   private bellTimer = 0
   private step = 0
@@ -229,32 +234,43 @@ export class AmbientScore {
     master.gain.value = 0.0001
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.value = 1050
-    filter.Q.value = 0.3
+    filter.frequency.value = 1500
+    filter.Q.value = 0.35
     master.connect(filter)
     filter.connect(ctx.destination)
     this.master = master
 
     const now = ctx.currentTime
     master.gain.setValueAtTime(0.0001, now)
-    master.gain.exponentialRampToValueAtTime(MASTER_LEVEL, now + 2.6)
+    master.gain.exponentialRampToValueAtTime(MASTER_LEVEL, now + 2.4)
 
     this.step = 0
     this.pad = CHORDS[0].map((freq, i) => {
       const osc = ctx.createOscillator()
       osc.type = i % 2 === 0 ? 'sine' : 'triangle'
       osc.frequency.value = freq
-      osc.detune.value = i % 2 === 0 ? -4 : 4
+      osc.detune.value = i % 2 === 0 ? -5 : 5
       const gain = ctx.createGain()
-      gain.gain.value = PAD_LEVEL
+      gain.gain.value = PAD_LEVEL * (i === 0 ? 1.1 : i === 3 ? 0.7 : 0.9)
       osc.connect(gain)
       gain.connect(master)
       osc.start()
       return osc
     })
 
-    this.chordTimer = window.setInterval(() => this.nextChord(), 9000)
-    this.bellTimer = window.setInterval(() => this.bell(), 2700)
+    // Nappe qui respire lentement : léger battement de volume (0,07 Hz).
+    const lfo = ctx.createOscillator()
+    lfo.type = 'sine'
+    lfo.frequency.value = 0.07
+    const lfoGain = ctx.createGain()
+    lfoGain.gain.value = 0.014
+    lfo.connect(lfoGain)
+    lfoGain.connect(master.gain)
+    lfo.start()
+    this.lfo = lfo
+
+    this.chordTimer = window.setInterval(() => this.nextChord(), 7200)
+    this.bellTimer = window.setInterval(() => this.bell(), 1900)
   }
 
   private nextChord() {
@@ -274,20 +290,35 @@ export class AmbientScore {
     const master = this.master
     if (!ctx || !master) return
     const chord = CHORDS[this.step]
-    const base = chord[Math.floor(Math.random() * chord.length)]
-    const freq = base * (Math.random() < 0.5 ? 4 : 2)
+    // Toutes les notes restent dans la même gamme : une cloche sur deux
+    // reprend la note précédente pour créer une petite mélodie reconnaissable.
+    const pool = [chord[1] * 4, chord[2] * 4, chord[3] * 4, chord[0] * 8]
+    const freq = pool[Math.floor(Math.random() * pool.length)]
     const t = ctx.currentTime
+    // Deux harmoniques douces (fondamentale + octave) pour un timbre de harpe.
     const osc = ctx.createOscillator()
     osc.type = 'sine'
     osc.frequency.value = freq
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0.0001, t)
-    gain.gain.exponentialRampToValueAtTime(0.026, t + 0.06)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.4)
+    gain.gain.exponentialRampToValueAtTime(BELL_LEVEL, t + 0.05)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.6)
     osc.connect(gain)
     gain.connect(master)
     osc.start(t)
-    osc.stop(t + 3.6)
+    osc.stop(t + 3.8)
+
+    const overtone = ctx.createOscillator()
+    overtone.type = 'sine'
+    overtone.frequency.value = freq * 2
+    const overtoneGain = ctx.createGain()
+    overtoneGain.gain.setValueAtTime(0.0001, t)
+    overtoneGain.gain.exponentialRampToValueAtTime(BELL_LEVEL * 0.28, t + 0.04)
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, t + 2.2)
+    overtone.connect(overtoneGain)
+    overtoneGain.connect(master)
+    overtone.start(t)
+    overtone.stop(t + 2.4)
   }
 
   stop() {
@@ -297,9 +328,16 @@ export class AmbientScore {
     this.bellTimer = 0
     const ctx = this.ctx
     const master = this.master
+    const lfo = this.lfo
     this.ctx = null
     this.master = null
+    this.lfo = null
     this.pad = []
+    try {
+      lfo?.stop()
+    } catch {
+      /* oscillateur déjà arrêté */
+    }
     if (!ctx || !master) return
     const t = ctx.currentTime
     try {

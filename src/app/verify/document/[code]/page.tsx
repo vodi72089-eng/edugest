@@ -2,6 +2,7 @@ import { getVerificationRecord } from '@/lib/verify-record';
 import { db } from '@/lib/db';
 import { ShieldCheck, ShieldX, School, FileText, CalendarDays } from 'lucide-react';
 import Link from 'next/link';
+import PageLightBulb from '@/components/PageLightBulb';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,7 @@ export default async function VerifyDocumentPage({ params }: { params: Promise<{
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(160deg, #0a0f0d 0%, #0b1613 40%, #0d1f1a 100%)' }}>
+      <PageLightBulb />
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 py-5">
         <div className="flex items-center gap-2.5">

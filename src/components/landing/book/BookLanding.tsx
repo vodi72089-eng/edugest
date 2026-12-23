@@ -44,6 +44,7 @@ import BookStage from './BookStage'
 import HeroReader from './HeroReader'
 import SendButton from './SendButton'
 import StarfieldPattern from './StarfieldPattern'
+import CursorHalo from './CursorHalo'
 import {
   AmbientScore,
   NARRATION,
@@ -522,6 +523,9 @@ export default function BookLanding({
     score: AmbientScore
     timer: number
     watch: number
+    raf: number
+    audio: HTMLAudioElement | null
+    abort: AbortController
     utter: SpeechSynthesisUtterance | null
   } | null>(null)
 
@@ -545,15 +549,42 @@ export default function BookLanding({
     heroHitRef.current?.focus({ preventScroll: true })
   }, [])
 
+  /** Libère l'audio et les minuteurs d'une session de narration. */
+  const releaseNarration = useCallback(
+    (session: NonNullable<typeof narrRef.current>) => {
+      window.clearTimeout(session.timer)
+      window.clearTimeout(session.watch)
+      cancelAnimationFrame(session.raf)
+      session.raf = 0
+      try {
+        session.abort.abort()
+      } catch {
+        /* contrôleur déjà annulé */
+      }
+      const audio = session.audio
+      session.audio = null
+      if (audio) {
+        audio.onended = null
+        audio.onplaying = null
+        audio.onerror = null
+        audio.pause()
+        audio.removeAttribute('src')
+        try {
+          audio.load()
+        } catch {
+          /* élément déjà démonté */
+        }
+      }
+      session.utter = null
+      session.score.stop()
+    },
+    [],
+  )
+
   const stopNarration = useCallback(() => {
     const session = narrRef.current
     narrRef.current = null
-    if (session) {
-      window.clearTimeout(session.timer)
-      window.clearTimeout(session.watch)
-      session.utter = null
-      session.score.stop()
-    }
+    if (session) releaseNarration(session)
     try {
       window.speechSynthesis?.cancel()
     } catch {
@@ -564,30 +595,43 @@ export default function BookLanding({
     )
     setReading(false)
     setReadLabel('')
-  }, [])
+  }, [releaseNarration])
 
   const startNarration = useCallback(() => {
     if (typeof window === 'undefined') return
-    const synth = window.speechSynthesis
-    if (!synth) return
     // La lecture guidée a lieu sur la scène du livre (#livre) : si le lecteur
     // du hero est ouvert, on le referme et on amène l'auditeur au livre.
     if (heroOpen) {
       closeHeroReader()
       window.setTimeout(() => scrollToId('livre'), 60)
     }
+    const synth = window.speechSynthesis ?? null
     try {
-      synth.cancel()
+      synth?.cancel()
     } catch {
       /* synthèse vocale indisponible */
     }
     const score = new AmbientScore()
     score.start()
-    const session = {
+    const abort = new AbortController()
+    // Un seul élément audio pour toute la lecture : il est créé et débloqué
+    // pendant le clic « Lire le livre », puis réutilisé chapitre après
+    // chapitre. Safari/iOS refuse en effet de démarrer un nouvel Audio()
+    // hors geste utilisateur, ce qui coupait la voix après la 1re page.
+    let audioEl: HTMLAudioElement | null = null
+    if (typeof Audio !== 'undefined') {
+      audioEl = new Audio()
+      audioEl.preload = 'auto'
+      audioEl.setAttribute('playsinline', '')
+    }
+    const session: NonNullable<typeof narrRef.current> = {
       score,
       timer: 0,
       watch: 0,
-      utter: null as SpeechSynthesisUtterance | null,
+      raf: 0,
+      audio: audioEl,
+      abort,
+      utter: null,
     }
     narrRef.current = session
     setReading(true)
@@ -603,13 +647,14 @@ export default function BookLanding({
       session.timer = window.setTimeout(() => {
         if (!alive()) return
         narrRef.current = null
-        session.score.stop()
+        releaseNarration(session)
         emit('kelasi:narrate-end', {})
         setReading(false)
         setReadLabel('')
       }, 900)
     }
 
+    /* Repli : voix du navigateur, si l'audio Gemini est indisponible. */
     const speakChunks = (
       chapterIndex: number,
       chapterSpread: number,
@@ -617,10 +662,10 @@ export default function BookLanding({
       ratios: Array<{ start: number; end: number }>,
       chunkIndex: number,
     ) => {
-      if (!alive()) return
+      if (!alive() || !synth) return
       if (chunkIndex >= chunks.length) {
         session.timer = window.setTimeout(
-          () => speakChapter(chapterIndex + 1),
+          () => playChapter(chapterIndex + 1),
           420,
         )
         return
@@ -673,20 +718,15 @@ export default function BookLanding({
       }
     }
 
-    const speakChapter = (chapterIndex: number) => {
+    let playToken = 0
+
+    const playChapter = (chapterIndex: number) => {
       if (!alive()) return
       if (chapterIndex >= NARRATION.length) {
         finish()
         return
       }
       const chapter = NARRATION[chapterIndex]
-      setReadLabel(chapter.label)
-      emit('kelasi:narrate-spread', { spread: chapter.spread })
-      window.dispatchEvent(
-        new CustomEvent('kelasi:narrate-start', {
-          detail: { spread: chapter.spread },
-        }),
-      )
       const chunks = chapter.paragraphs.flatMap(splitForSpeech)
       const total = chunks.reduce((sum, c) => sum + c.length, 0) || 1
       let cursor = 0
@@ -695,23 +735,132 @@ export default function BookLanding({
         cursor += c.length
         return { start, end: cursor / total }
       })
-      speakChunks(chapterIndex, chapter.spread, chunks, ratios, 0)
+      setReadLabel(chapter.label)
+      emit('kelasi:narrate-spread', { spread: chapter.spread })
+      emit('kelasi:narrate-start', { spread: chapter.spread })
+
+      const speakFallback = () => {
+        if (!alive()) return
+        if (!synth) {
+          // Ni audio ni synthèse : on laisse la musique et on passe au suivant.
+          session.timer = window.setTimeout(() => {
+            if (alive()) playChapter(chapterIndex + 1)
+          }, 400)
+          return
+        }
+        if (!voice) voice = pickFrenchVoice(synth)
+        void waitForFrenchVoice(synth, 600).then((v) => {
+          if (!alive()) return
+          if (v) voice = v
+          speakChunks(chapterIndex, chapter.spread, chunks, ratios, 0)
+        })
+      }
+
+      // Voix Gemini pré-générée (public/book/audio/ch-N.mp3) servie par
+      // /api/book/narration ; à défaut, la route synthétise le chapitre.
+      const audio = audioEl
+      if (!audio) {
+        speakFallback()
+        return
+      }
+      const token = ++playToken
+      session.audio = audio
+
+      let started = false
+      let fellBack = false
+      let lastChunk = -1
+
+      const isCurrent = () =>
+        alive() && !fellBack && playToken === token && session.audio === audio
+
+      const detach = () => {
+        cancelAnimationFrame(session.raf)
+        session.raf = 0
+        audio.onended = null
+        audio.onplaying = null
+        audio.onerror = null
+        audio.onstalled = null
+      }
+
+      const fallback = () => {
+        if (fellBack || !alive() || playToken !== token) return
+        fellBack = true
+        window.clearTimeout(session.watch)
+        detach()
+        audio.pause()
+        audio.removeAttribute('src')
+        try {
+          audio.load()
+        } catch {
+          /* élément déjà démonté */
+        }
+        speakFallback()
+      }
+
+      // La plume suit la position réelle de la voix dans le chapitre : on
+      // répartit les phrases sur la durée de l'audio au prorata de leur texte.
+      const frame = () => {
+        if (!isCurrent()) return
+        const dur = audio.duration
+        if (Number.isFinite(dur) && dur > 0) {
+          const p = Math.min(1, Math.max(0, audio.currentTime / dur))
+          let idx = ratios.findIndex((r) => p >= r.start && p < r.end)
+          if (idx < 0) idx = p >= 1 ? chunks.length - 1 : 0
+          if (idx !== lastChunk) {
+            lastChunk = idx
+            const r = ratios[idx] ?? { start: 0, end: 1 }
+            emit('kelasi:narrate-chunk', {
+              spread: chapter.spread,
+              ratioStart: r.start,
+              ratioEnd: r.end,
+              durationMs: Math.max(400, (r.end - r.start) * dur * 1000),
+              text: chunks[idx],
+            })
+          }
+        }
+        session.raf = requestAnimationFrame(frame)
+      }
+
+      audio.onplaying = () => {
+        if (!isCurrent() || started) return
+        started = true
+        window.clearTimeout(session.watch)
+        cancelAnimationFrame(session.raf)
+        session.raf = requestAnimationFrame(frame)
+      }
+      audio.onended = () => {
+        if (!isCurrent()) return
+        window.clearTimeout(session.watch)
+        cancelAnimationFrame(session.raf)
+        session.raf = 0
+        detach()
+        // Même élément audio, enchaînement immédiat depuis l'événement
+        // « ended » : la lecture du chapitre suivant reste autorisée.
+        playChapter(chapterIndex + 1)
+      }
+      audio.onerror = () => fallback()
+      // Garde-fou : si aucun son ne démarre (réseau, format), on bascule.
+      window.clearTimeout(session.watch)
+      session.watch = window.setTimeout(() => {
+        if (!started && isCurrent()) fallback()
+      }, 8000)
+      try {
+        audio.src = `/api/book/narration?chapter=${chapterIndex}`
+        const startedPromise = audio.play()
+        if (startedPromise && typeof startedPromise.catch === 'function') {
+          startedPromise.catch(() => {
+            if (playToken === token) fallback()
+          })
+        }
+      } catch {
+        fallback()
+      }
     }
 
-    // Les voix du navigateur arrivent parfois après le clic : on les attend
-    // un court instant pour choisir la plus naturelle, puis on lit.
-    let started = false
-    const begin = (v: SpeechSynthesisVoice | null) => {
-      if (started || !alive()) return
-      started = true
-      if (v) voice = v
-      if (!voice) voice = pickFrenchVoice(synth)
-      speakChapter(0)
-    }
-    // waitForFrenchVoice résout tout de suite si les voix sont déjà là,
-    // sinon dès qu'elles arrivent (ou après 900 ms au plus tard).
-    void waitForFrenchVoice(synth, 900).then((v) => begin(v))
-  }, [closeHeroReader, heroOpen])
+    // Démarre immédiatement : play() reste dans le geste de l'utilisateur
+    // (politique d'autoplay des navigateurs).
+    playChapter(0)
+  }, [closeHeroReader, heroOpen, releaseNarration])
 
   const toggleReading = useCallback(() => {
     if (narrRef.current) stopNarration()
@@ -722,18 +871,14 @@ export default function BookLanding({
     () => () => {
       const session = narrRef.current
       narrRef.current = null
-      if (session) {
-        window.clearTimeout(session.timer)
-        window.clearTimeout(session.watch)
-        session.score.stop()
-      }
+      if (session) releaseNarration(session)
       try {
         window.speechSynthesis?.cancel()
       } catch {
         /* synthèse vocale indisponible */
       }
     },
-    [],
+    [releaseNarration],
   )
 
   /* ── Hero : livre fermé, clic → séquence d'ouverture → lecteur ─────────── */
@@ -881,6 +1026,7 @@ export default function BookLanding({
 
   return (
     <div className="bl-root" data-bl-theme={theme}>
+      <CursorHalo />
       <div className="bl-topbar">
         <button
           type="button"

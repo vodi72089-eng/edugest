@@ -28,9 +28,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'Demande déjà traitée' }, { status: 409 });
     }
 
+    const { getSubscriptionEndDate } = await import('@/lib/subscription');
     const now = new Date();
-    const endDate = new Date(now);
-    endDate.setMonth(endDate.getMonth() + 1);
+    const endDate = getSubscriptionEndDate(now); // 30 jours
 
     await db.subscriptionRequest.update({
       where: { id },

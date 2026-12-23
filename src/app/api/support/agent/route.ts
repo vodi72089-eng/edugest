@@ -1,40 +1,259 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth, checkRateLimit, sanitizeError } from '@/lib/auth';
+import { requireAuth, checkRateLimit, sanitizeError, type AuthUser } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { notify } from '@/lib/notify';
-import { getTierLimits } from '@/lib/subscription';
+import { getTierLimits, canUseAgentMode, AGENT_MODE_TIERS } from '@/lib/subscription';
+import { checkSubscription } from '@/lib/subscription-server';
 import { chatWithAiChain } from '@/lib/ai-providers';
+import {
+  buildAgentSystemPrompt, knowledgeFullText, type AgentMode,
+} from '@/lib/agent-knowledge';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AGENT IA SUPPORT (« notre agent pour répondre aux clients »)
-// Chatbot produit EduGest branché sur le LLM (backend uniquement). Il répond
-// aux questions des clients (corporates, écoles, parents) sur l'utilisation
-// de la plateforme. Chaque échange est journalisé (AuditLog → Hermes en prod).
+// Chatbot produit Kelasi 360 branché sur le LLM (backend uniquement).
+// Deux modes :
+//  • « chat »  : questions/réponses sur toute l'application (tous les forfaits,
+//                quota journalier selon le forfait).
+//  • « agent » : résolution de problèmes avancée, avec base documentaire
+//                complète et contexte réel (cloisonné) du compte — réservé aux
+//                forfaits ENTERPRISE et CORPORATE (+ comptes plateforme).
+// Chaque échange est journalisé (AuditLog → Hermes en prod).
 // ═══════════════════════════════════════════════════════════════════════════
 
-const SYSTEM_PROMPT = `Tu es « Agent Kelasi 360 », l'assistant IA du support client de Kelasi 360, la plateforme de gestion scolaire n°1 en République Démocratique du Congo.
-
-TON RÔLE :
-- Répondre aux questions des clients (admins d'écoles, comptes corporates multi-écoles, parents) sur l'utilisation de Kelasi 360.
-- Être concis, professionnel, chaleureux. Répondre TOUJOURS en français.
-- Structurer les réponses avec des listes courtes quand c'est utile.
-- Si la question sort du périmètre produit (politique, hors-sujet), recentrer poliment sur Kelasi 360.
-- Si tu ne sais pas ou si la demande nécessite un humain (litige de paiement, suppression de données, contrat), invite à ouvrir un ticket dans l'onglet « Support » : l'équipe support prendra le relais.
-- Si le client signale un BUG ou une erreur de la plateforme, invite-le à cliquer le bouton « Signaler un bug » sous le chat : son signalement (avec toute la conversation) part en rapport direct à l'équipe.
-
-CE QUE TU DOIS CONNAÎTRE D'EDUGEST :
-1. Écoles : élèves, classes, notes & bulletins, paiements & situation financière, discipline (Liste Blanche = élèves sans incident, Liste Grise = avertissements, Liste Noire = sanctions graves), présence, devoirs, convocations, personnel multi-rôles (secrétaire, caisse, direction maternelle/primaire/secondaire, discipline, enseignant, médical), événements, communications, QR parents, service médical.
-2. Comptes corporates : un client corporate (groupe scolaire, opérateur) possède PLUSIEURS écoles sous un seul espace « Espace Corporate » avec statistiques agrégées (élèves, classes, personnel, encaissements). Créés uniquement par l'administrateur de la plateforme.
-3. Support : onglet « Support » → tickets (Général, Technique, Facturation, Onboarding, Données) avec suivi de statut (Ouvert, En cours, Résolu, Fermé) + t'as toi-même (moi, Agent IA) pour répondre immédiatement.
-4. Passage de classe : fonctionnalité réservée aux écoles à partir du forfait Professionnel (PREMIUM) ET activée individuellement par l'administrateur de la plateforme (il « envoie » le passage à chaque école). Sans activation, la vue est verrouillée même avec le bon forfait.
-5. Abonnements : FREEMIUM (limité), ESSENTIEL, STANDARD, PREMIUM (Passage de classe), ENTERPRISE, CORPORATE. La demande d'upgrade se fait dans « Mon Abonnement » ; l'admin plateforme la valide.
-6. Emails officiels EduGest : noreply@edugest.app (notifications), support@edugest.app (support client), contact@edugest.app (commercial/partenariats).
-7. Les données sont hébergées par école, cloisonnées : chaque compte ne voit que son périmètre.
-
-STYLE : réponses courtes (3-8 lignes), listes à puces si nécessaire, jamais de blocs de code inutiles, émojis sobres autorisés (max 1).`;
-
 interface ChatMessage { role: 'user' | 'assistant'; content: string }
+
+function startOfToday(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function formatDateFr(d: Date | null | undefined): string {
+  if (!d) return 'non définie';
+  try {
+    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  } catch {
+    return 'non définie';
+  }
+}
+
+interface AccountInfo {
+  isPlatformStaff: boolean;
+  tier: string;
+  agentDaily: number | null;      // null = illimité (comptes plateforme)
+  usedToday: number;
+  remaining: number | null;
+  canAgentMode: boolean;
+  contextBlock: string;
+  openTickets: number;
+}
+
+/**
+ * Résout le forfait EFFECTIF et le contexte du compte, strictement cloisonné :
+ * une école ne voit que ses propres chiffres, un corporate que les totaux
+ * agrégés de ses écoles, le staff plateforme uniquement des métadonnées.
+ */
+async function resolveAccount(user: AuthUser): Promise<AccountInfo> {
+  const isPlatformStaff = user.role === 'SUPER_ADMIN_GLOBAL' || user.role === 'SUPPORT_AGENT';
+  const dayStart = startOfToday();
+  const usedToday = await db.auditLog.count({
+    where: { action: 'AGENT_CHAT', userId: user.id, createdAt: { gte: dayStart } },
+  });
+
+  if (isPlatformStaff) {
+    let openTickets = 0;
+    try {
+      openTickets = await db.supportTicket.count({
+        where: { status: { in: ['OPEN', 'IN_PROGRESS'] } },
+      });
+    } catch { /* non bloquant */ }
+    const contextBlock = [
+      '- Compte plateforme Kelasi 360 (accès illimité à l’Agent IA, mode Agent inclus).',
+      `- Tickets support ouverts sur la plateforme : ${openTickets}`,
+    ].join('\n');
+    return {
+      isPlatformStaff: true,
+      tier: 'PLATFORM',
+      agentDaily: null,
+      usedToday,
+      remaining: null,
+      canAgentMode: true,
+      contextBlock,
+      openTickets,
+    };
+  }
+
+  // ── Corporate : forfait CORPORATE sur mesure, agrégats multi-écoles ──────
+  if (user.role === 'CORPORATE_ADMIN' || user.role === 'CORPORATE_VIEWER') {
+    const limits = getTierLimits('CORPORATE');
+    const lines: string[] = ['- Type de compte : corporate (multi-écoles).'];
+    let openTickets = 0;
+    try {
+      const membership = await db.corporateUser.findUnique({
+        where: { userId: user.id },
+        include: {
+          corporate: {
+            include: {
+              schools: {
+                include: {
+                  school: {
+                    select: {
+                      id: true, name: true, shortName: true, city: true,
+                      subscriptionTier: true, subscriptionStatus: true,
+                      subscriptionEndDate: true, isActive: true, maxStudents: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      const corp = membership?.corporate;
+      if (corp) {
+        lines.push(`- Corporate : ${corp.name} (statut ${corp.status}).`);
+        const schools = corp.schools.map(cs => cs.school);
+        let totalStudents = 0;
+        let totalClasses = 0;
+        let totalStaff = 0;
+        const details: string[] = [];
+        for (const sc of schools.slice(0, 25)) {
+          const [students, classes, staff] = await Promise.all([
+            db.student.count({ where: { schoolId: sc.id, isArchived: false } }),
+            db.class.count({ where: { schoolId: sc.id } }),
+            db.user.count({ where: { schoolId: sc.id, role: { not: 'PARENT' } } }),
+          ]);
+          totalStudents += students;
+          totalClasses += classes;
+          totalStaff += staff;
+          details.push(
+            `  · ${sc.name} (${sc.city || 'ville non renseignée'}) — forfait ${sc.subscriptionTier}/${sc.subscriptionStatus}` +
+            (sc.subscriptionEndDate ? `, échéance ${formatDateFr(sc.subscriptionEndDate)}` : '') +
+            `${sc.isActive ? '' : ', ÉCOLE INACTIVE'} — ${students} élèves, ${classes} classes, ${staff} personnel, plafond ${sc.maxStudents}`
+          );
+        }
+        lines.push(`- Écoles rattachées : ${schools.length} (élèves ${totalStudents}, classes ${totalClasses}, personnel ${totalStaff}).`);
+        if (details.length > 0) lines.push(details.join('\n'));
+        if (schools.length > 25) lines.push(`  · … et ${schools.length - 25} autre(s) école(s).`);
+      } else {
+        lines.push('- Aucun espace corporate rattaché à ce compte.');
+      }
+      openTickets = await db.supportTicket.count({
+        where: { createdById: user.id, status: { in: ['OPEN', 'IN_PROGRESS'] } },
+      });
+      lines.push(`- Tickets support ouverts de ce compte : ${openTickets}`);
+    } catch (e) {
+      console.error('[Support:agent] Contexte corporate indisponible :', e);
+    }
+    return {
+      isPlatformStaff: false,
+      tier: 'CORPORATE',
+      agentDaily: limits.agentDaily,
+      usedToday,
+      remaining: Math.max(0, limits.agentDaily - usedToday),
+      canAgentMode: limits.agentMode,
+      contextBlock: lines.join('\n'),
+      openTickets,
+    };
+  }
+
+  // ── École (ou utilisateur sans école → FREEMIUM) ──────────────────────────
+  let tier = 'FREEMIUM';
+  const lines: string[] = [];
+  let openTickets = 0;
+  try {
+    if (user.schoolId) {
+      // Forfait EFFECTIF : un abonnement expiré/suspendu retombe en FREEMIUM.
+      const sub = await checkSubscription(user.schoolId);
+      tier = sub.active ? sub.tier : 'FREEMIUM';
+      const school = await db.school.findUnique({
+        where: { id: user.schoolId },
+        select: {
+          name: true, shortName: true, city: true, province: true,
+          subscriptionTier: true, subscriptionStatus: true,
+          subscriptionStartDate: true, subscriptionEndDate: true,
+          maxStudents: true, isActive: true, whatsappMonthlyUsed: true,
+        },
+      });
+      if (school) {
+        lines.push(
+          `- École : ${school.name} (sigle ${school.shortName}) — ${school.city || 'ville non renseignée'}, ${school.province || 'province non renseignée'}${school.isActive ? '' : ' — ÉCOLE INACTIVE'}.`
+        );
+        lines.push(
+          `- Abonnement : forfait déclaré ${school.subscriptionTier}, statut ${school.subscriptionStatus}, échéance ${formatDateFr(school.subscriptionEndDate)}` +
+          (sub.daysRemaining != null ? ` (${sub.daysRemaining} jour(s) restant(s))` : '') +
+          ` ; forfait effectif retenu : ${tier}${sub.expired ? ' (abonnement expiré/suspendu → limites FREEMIUM)' : ''}.`
+        );
+        const [students, archived, classes, staff, year, pendingUpgrades] = await Promise.all([
+          db.student.count({ where: { schoolId: user.schoolId, isArchived: false } }),
+          db.student.count({ where: { schoolId: user.schoolId, isArchived: true } }),
+          db.class.count({ where: { schoolId: user.schoolId } }),
+          db.user.count({ where: { schoolId: user.schoolId, role: { not: 'PARENT' } } }),
+          db.schoolYear.findFirst({
+            where: { schoolId: user.schoolId, isActive: true },
+            select: { label: true, startDate: true, endDate: true },
+          }),
+          db.subscriptionRequest.count({ where: { schoolId: user.schoolId, status: 'PENDING' } }),
+        ]);
+        lines.push(
+          `- Effectifs : ${students} élève(s) actif(s) (plafond ${school.maxStudents} du forfait déclaré), ${archived} archivé(s), ${classes} classe(s), ${staff} membre(s) du personnel.`
+        );
+        lines.push(
+          year
+            ? `- Année scolaire active : ${year.label}${year.endDate ? ` (fin ${formatDateFr(year.endDate)})` : ''}.`
+            : '- Aucune année scolaire active n’est définie pour cette école.'
+        );
+        lines.push(`- Demandes de changement de forfait en attente : ${pendingUpgrades}.`);
+        lines.push(`- Messages WhatsApp utilisés ce mois : ${school.whatsappMonthlyUsed} (quota du forfait effectif : ${getTierLimits(tier).whatsappMonthly}).`);
+      }
+    } else {
+      lines.push('- Aucune école rattachée à ce compte (forfait effectif FREEMIUM).');
+    }
+    openTickets = await db.supportTicket.count({
+      where: { createdById: user.id, status: { in: ['OPEN', 'IN_PROGRESS'] } },
+    });
+    lines.push(`- Tickets support ouverts de ce compte : ${openTickets}`);
+  } catch (e) {
+    console.error('[Support:agent] Contexte école indisponible :', e);
+  }
+
+  const limits = getTierLimits(tier);
+  return {
+    isPlatformStaff: false,
+    tier,
+    agentDaily: limits.agentDaily,
+    usedToday,
+    remaining: Math.max(0, limits.agentDaily - usedToday),
+    canAgentMode: canUseAgentMode(tier),
+    contextBlock: lines.join('\n'),
+    openTickets,
+  };
+}
+
+function quotaPayload(account: AccountInfo) {
+  return {
+    tier: account.tier,
+    agentDaily: account.agentDaily,        // null = illimité
+    usedToday: account.usedToday,
+    remaining: account.remaining,          // null = illimité
+    agentModeAllowed: account.canAgentMode,
+  };
+}
+
+// ── GET : accès, mode Agent autorisé et quota du jour ───────────────────────
+export async function GET(request: NextRequest) {
+  try {
+    const authResult = await requireAuth(request);
+    if ('error' in authResult) return authResult.error;
+    const account = await resolveAccount(authResult.user);
+    return NextResponse.json({ data: quotaPayload(account) });
+  } catch (error) {
+    console.error('[Support:agent] GET error:', error);
+    return NextResponse.json({ error: sanitizeError(error) }, { status: 500 });
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,6 +269,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const message = String(body.message || '').trim().slice(0, 2000);
     if (!message) return NextResponse.json({ error: 'Message vide' }, { status: 400 });
+    const mode: AgentMode = body.mode === 'agent' ? 'agent' : 'chat';
 
     // Historique court fourni par le client (max 10 échanges, purgé)
     const history: ChatMessage[] = Array.isArray(body.history)
@@ -59,42 +279,49 @@ export async function POST(request: NextRequest) {
           .map((m: ChatMessage) => ({ role: m.role, content: String(m.content).slice(0, 1500) }))
       : [];
 
-    // ── Quota journalier par compte selon le forfait de l'école ─────────────
-    // FREEMIUM 3, ESSENTIEL 10, STANDARD 20, PREMIUM 30, ENTERPRISE 50,
-    // CORPORATE 100. Comptes plateforme (super admin, support) : illimité.
-    // Corporates : forfait CORPORATE. Compteur = échanges AGENT_CHAT du jour.
-    const isPlatformStaff = user.role === 'SUPER_ADMIN_GLOBAL' || user.role === 'SUPPORT_AGENT';
-    let agentDaily = 3;
-    if (!isPlatformStaff) {
-      let tier = 'FREEMIUM';
-      if (user.role === 'CORPORATE_ADMIN') {
-        tier = 'CORPORATE';
-      } else if (user.schoolId) {
-        const school = await db.school.findUnique({
-          where: { id: user.schoolId },
-          select: { subscriptionTier: true },
-        });
-        tier = school?.subscriptionTier || 'FREEMIUM';
-      }
-      agentDaily = getTierLimits(tier).agentDaily;
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
-      const usedToday = await db.auditLog.count({
-        where: { action: 'AGENT_CHAT', userId: user.id, createdAt: { gte: startOfDay } },
-      });
-      if (usedToday >= agentDaily) {
-        return NextResponse.json(
-          { error: `Quota Agent IA atteint (${agentDaily} questions/jour en forfait ${tier}). Il se recharge demain — ou passez au forfait supérieur depuis Mon Abonnement.` },
-          { status: 429 }
-        );
-      }
+    // ── Forfait effectif, éligibilité mode Agent et quota ───────────────────
+    const account = await resolveAccount(user);
+
+    if (mode === 'agent' && !account.canAgentMode) {
+      return NextResponse.json({
+        error: `Le mode Agent (résolution avancée) est réservé aux forfaits ${AGENT_MODE_TIERS.join(' et ')}. Votre forfait effectif est ${account.tier} — le mode Chat reste disponible, ou passez au forfait supérieur depuis Mon Abonnement.`,
+        code: 'AGENT_MODE_LOCKED',
+        data: quotaPayload(account),
+      }, { status: 403 });
     }
+
+    if (account.agentDaily != null && account.usedToday >= account.agentDaily) {
+      return NextResponse.json(
+        {
+          error: `Quota Agent IA atteint (${account.agentDaily} questions/jour en forfait ${account.tier}). Il se recharge demain — ou passez au forfait supérieur depuis Mon Abonnement.`,
+          data: quotaPayload(account),
+        },
+        { status: 429 }
+      );
+    }
+
+    // ── Prompt système : base documentaire + contexte réel du compte ────────
+    const systemPrompt = buildAgentSystemPrompt({
+      mode,
+      query: message,
+      userRole: user.role,
+      tier: account.tier,
+      agentDaily: account.agentDaily ?? undefined,
+      usedToday: account.usedToday,
+      remainingToday: account.remaining ?? undefined,
+      contextBlock: account.contextBlock,
+      openTickets: account.openTickets,
+    });
+    // En mode Agent, la base documentaire complète est jointe (toute l'app).
+    const fullPrompt = mode === 'agent'
+      ? `${systemPrompt}\n\nBASE DOCUMENTAIRE COMPLÈTE :\n${knowledgeFullText()}`
+      : systemPrompt;
 
     let reply = '';
     try {
       // Équipe configurée (bascule auto) ou config unique historique.
       const out = await chatWithAiChain([
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: fullPrompt },
         ...history,
         { role: 'user', content: message },
       ]);
@@ -116,8 +343,14 @@ export async function POST(request: NextRequest) {
       action: 'AGENT_CHAT',
       userId: user.id, userName: user.name, userRole: user.role,
       entityType: 'SupportAgent', entityId: null,
-      details: `Agent IA consulté : « ${message.slice(0, 80)} »`,
-      meta: { questionLength: message.length, replyLength: reply.length },
+      details: `Agent IA (${mode}) consulté : « ${message.slice(0, 80)} »`,
+      meta: { mode, tier: account.tier, questionLength: message.length, replyLength: reply.length },
+    });
+
+    const nextQuota = quotaPayload({
+      ...account,
+      usedToday: account.usedToday + 1,
+      remaining: account.remaining == null ? null : Math.max(0, account.remaining - 1),
     });
 
     // ── Rapport de bug : le signalement + toute la conversation partent en
@@ -126,7 +359,7 @@ export async function POST(request: NextRequest) {
     let bugTicketRef: string | null = null;
     if (body.reportBug === true) {
       if (!checkRateLimit(`agent-bug:${user.id}`, 3, 60 * 60 * 1000)) {
-        return NextResponse.json({ data: { reply }, error: 'Trop de rapports — réessayez dans une heure.' }, { status: 429 });
+        return NextResponse.json({ data: { reply, mode, quota: nextQuota }, error: 'Trop de rapports — réessayez dans une heure.' }, { status: 429 });
       }
       const transcript = [...history, { role: 'user' as const, content: message }]
         .map(m => `${m.role === 'user' ? 'Client' : 'Agent IA'} : ${m.content}`)
@@ -149,7 +382,7 @@ export async function POST(request: NextRequest) {
             create: {
               userId: user.id,
               authorRole: 'CLIENT',
-              body: `Rapport de bug envoyé depuis l'Agent IA par ${user.name} (${user.role}).\n\nDescription : ${message}\n\n── Transcription ──\n${transcript}`.slice(0, 8000),
+              body: `Rapport de bug envoyé depuis l'Agent IA (mode ${mode}) par ${user.name} (${user.role}).\n\nDescription : ${message}\n\n── Transcription ──\n${transcript}`.slice(0, 8000),
             },
           },
         },
@@ -184,12 +417,12 @@ export async function POST(request: NextRequest) {
         action: 'AGENT_BUG_REPORT',
         userId: user.id, userName: user.name, userRole: user.role,
         entityType: 'SupportTicket', entityId: ticket.id, schoolId,
-        details: `Rapport de bug ${ticket.ref} via Agent IA : « ${subject} »`,
-        meta: { ref: ticket.ref },
+        details: `Rapport de bug ${ticket.ref} via Agent IA (mode ${mode}) : « ${subject} »`,
+        meta: { ref: ticket.ref, mode },
       });
     }
 
-    return NextResponse.json({ data: { reply, bugTicketRef } });
+    return NextResponse.json({ data: { reply, bugTicketRef, mode, quota: nextQuota } });
   } catch (error) {
     console.error('[Support:agent] POST error:', error);
     return NextResponse.json({ error: sanitizeError(error) }, { status: 500 });

@@ -30,6 +30,7 @@ const SchoolMap = dynamic(() => import('@/components/SchoolMap'), { ssr: false }
 import { AnimatedCounter, ScrollReveal, StaggerContainer, StaggerItem, GlowCard, MagneticButton, AuroraBackground, BlurText, GradientText } from '@/components/animated'
 import UpdateBanner from '@/components/UpdateBanner'
 import BookLanding from '@/components/landing/book/BookLanding'
+import PageLightBulb from '@/components/PageLightBulb'
 import SuperAdminDashboard from '@/components/dashboards/SuperAdminDashboard'
 import SchoolAdminDashboard from '@/components/dashboards/SchoolAdminDashboard'
 import SecretaryDashboard from '@/components/dashboards/SecretaryDashboard'
@@ -314,7 +315,13 @@ function Footer() {
       </div>
       <div className="container-premium pt-6 border-t border-white/10 flex flex-col sm:flex-row justify-between text-xs text-white/40 pb-8">
         <span>© 2026 Kelasi 360 · Tous droits réservés</span>
-        <span className="mt-2 sm:mt-0">Conditions · Confidentialité · Cookies</span>
+        <span className="mt-2 sm:mt-0 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+          <a href="/conditions" className="hover:text-[oklch(72%_0.15_65)] transition-colors">Conditions</a>
+          <span aria-hidden>·</span>
+          <a href="/confidentialite" className="hover:text-[oklch(72%_0.15_65)] transition-colors">Confidentialité</a>
+          <span aria-hidden>·</span>
+          <a href="/confidentialite#cookies" className="hover:text-[oklch(72%_0.15_65)] transition-colors">Cookies</a>
+        </span>
       </div>
     </footer>
     </ScrollReveal>
@@ -989,6 +996,41 @@ function PricingView() {
 const CREATE_DRAFT_KEY = 'kelasi.createSchoolDraft'
 const CREATE_PW_KEY = 'kelasi.createSchoolPassword'
 
+/**
+ * Réduit un logo à 512 px maximum et le convertit en WebP (ou JPEG si le
+ * navigateur ne sait pas encoder WebP). Une photo de téléphone plein format
+ * décodée en mémoire peut faire planter l'onglet ; ce petit fichier, non.
+ */
+async function optimizeLogo(file: File): Promise<{ blob: Blob; preview: string }> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const im = new Image()
+      im.onload = () => resolve(im)
+      im.onerror = () => reject(new Error('image illisible'))
+      im.src = url
+    })
+    const MAX = 512
+    const ratio = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight))
+    const w = Math.max(1, Math.round(img.naturalWidth * ratio))
+    const h = Math.max(1, Math.round(img.naturalHeight * ratio))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('canvas indisponible')
+    ctx.drawImage(img, 0, 0, w, h)
+    const toBlob = (type: string, quality: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+    const blob =
+      (await toBlob('image/webp', 0.85)) ?? (await toBlob('image/jpeg', 0.9))
+    if (!blob) throw new Error('conversion impossible')
+    return { blob, preview: canvas.toDataURL(blob.type, 0.85) }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 function CreateSchoolView() {
   const { setCurrentView, login } = useEduGestStore()
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
@@ -1107,26 +1149,38 @@ function CreateSchoolView() {
       e.target.value = ''
       return
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image trop lourde : 5 Mo maximum')
+    if (file.size > 12 * 1024 * 1024) {
+      toast.error('Image trop lourde : 12 Mo maximum')
       e.target.value = ''
       return
     }
     setLogoUploading(true)
     try {
-      // Client-side preview
-      const reader = new FileReader()
-      reader.onload = (ev) => setLogoPreview(ev.target?.result as string)
-      reader.readAsDataURL(file)
-      // Server upload
+      // Une photo de téléphone (12 Mpx, 4000×3000) décodée telle quelle fait
+      // plusieurs dizaines de Mo en mémoire et peut faire planter l'onglet →
+      // retour au landing. On la ramène d'abord à 512 px, puis on n'envoie
+      // que ce petit fichier.
+      const { blob, preview } = await optimizeLogo(file)
+      setLogoPreview(preview)
       const formData = new FormData()
-      formData.append('file', file)
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg'
+      formData.append('file', new File([blob], `logo.${ext}`, { type: blob.type }))
       formData.append('category', 'schools')
-      const res = await authFetch('/api/upload', { method: 'POST', body: formData })
-      const json = await res.json()
-      if (json.url) updateForm('logo', json.url)
+      // `fetch` simple, PAS `authFetch` : un visiteur non connecté reçoit un
+      // 401 de /api/upload, et authFetch déclenche alors une déconnexion qui
+      // renvoyait à l'accueil en perdant tout le formulaire.
+      const res = await fetch('/api/upload', { method: 'POST', body: formData })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.url) {
+        updateForm('logo', json.url)
+      } else {
+        // Repli : le petit data URL (512 px) part avec la création de l'école.
+        updateForm('logo', preview)
+        toast.info('Logo gardé localement — il sera enregistré avec l’école')
+      }
     } catch (err) {
       console.error('Logo upload error', err)
+      toast.error('Image illisible — essayez un JPG ou un PNG')
     } finally {
       setLogoUploading(false)
     }
@@ -1229,6 +1283,7 @@ function CreateSchoolView() {
   if (step === 3) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6" style={{ background: 'linear-gradient(160deg, #0a0f0d 0%, #0b1613 40%, #0d1f1a 100%)' }}>
+        <PageLightBulb />
         <div className="max-w-md w-full">
           <div className="text-center mb-8">
             <div className="w-20 h-20 rounded-full mx-auto mb-6 grid place-items-center" style={{ background: 'oklch(60% 0.15 145)' }}>

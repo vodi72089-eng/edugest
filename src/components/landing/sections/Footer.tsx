@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import {
   Twitter,
@@ -64,11 +64,11 @@ const COLUMNS: FooterColumn[] = [
   {
     title: 'Légal',
     links: [
-      { label: 'Confidentialité', href: 'privacy' },
-      { label: 'Conditions', href: 'terms' },
-      { label: 'RGPD', href: 'gdpr' },
-      { label: 'Cookies', href: 'cookies' },
-      { label: 'Sécurité', href: 'security' },
+      { label: 'Confidentialité', href: '/confidentialite' },
+      { label: 'Conditions', href: '/conditions' },
+      { label: 'RGPD', href: '/confidentialite#rgpd' },
+      { label: 'Cookies', href: '/confidentialite#cookies' },
+      { label: 'Sécurité', href: '/confidentialite#securite' },
     ],
   },
 ]
@@ -153,30 +153,52 @@ export default function Footer({ onLogin, onNavigate }: FooterProps) {
                   {column.title}
                 </h4>
                 <ul className="space-y-3">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
-                      <button
-                        onClick={() => onNavigate(link.href)}
-                        className="text-sm transition-colors duration-200 relative group"
-                        style={{ color: '#9CA3AF' }}
-                        onMouseEnter={(e) => {
-                          ;(e.target as HTMLElement).style.color = '#FAFAFA'
+                  {column.links.map((link) => {
+                    const linkClass =
+                      'text-sm transition-colors duration-200 relative group inline-block'
+                    const isPage = link.href.startsWith('/')
+                    const hoverHandlers = {
+                      onMouseEnter: (e: MouseEvent<HTMLElement>) => {
+                        ;(e.currentTarget as HTMLElement).style.color = '#FAFAFA'
+                      },
+                      onMouseLeave: (e: MouseEvent<HTMLElement>) => {
+                        ;(e.currentTarget as HTMLElement).style.color = '#9CA3AF'
+                      },
+                    }
+                    const underline = (
+                      <span
+                        className="absolute bottom-0 left-0 w-0 h-px transition-all duration-300 group-hover:w-full"
+                        style={{
+                          background: 'linear-gradient(90deg, #4F9EFF, #A78BFA)',
                         }}
-                        onMouseLeave={(e) => {
-                          ;(e.target as HTMLElement).style.color = '#9CA3AF'
-                        }}
-                      >
-                        {link.label}
-                        <span
-                          className="absolute bottom-0 left-0 w-0 h-px transition-all duration-300 group-hover:w-full"
-                          style={{
-                            background:
-                              'linear-gradient(90deg, #4F9EFF, #A78BFA)',
-                          }}
-                        />
-                      </button>
-                    </li>
-                  ))}
+                      />
+                    )
+                    return (
+                      <li key={link.label}>
+                        {isPage ? (
+                          <a
+                            href={link.href}
+                            className={linkClass}
+                            style={{ color: '#9CA3AF' }}
+                            {...hoverHandlers}
+                          >
+                            {link.label}
+                            {underline}
+                          </a>
+                        ) : (
+                          <button
+                            onClick={() => onNavigate(link.href)}
+                            className={linkClass}
+                            style={{ color: '#9CA3AF' }}
+                            {...hoverHandlers}
+                          >
+                            {link.label}
+                            {underline}
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             ))}

@@ -26,6 +26,14 @@ const jetbrainsMono = localFont({
   display: "swap",
 });
 
+// Police d'accent Comico (Fontshare, licence gratuite), auto-hébergée.
+const comico = localFont({
+  src: "../fonts/Comico-Regular.woff2",
+  variable: "--font-comico",
+  weight: "400",
+  display: "swap",
+});
+
 const playfairDisplay = localFont({
   src: [
     {
@@ -68,7 +76,7 @@ export default function RootLayout({
   return (
     <html lang="fr" suppressHydrationWarning>
       <body
-        className={`${jakarta.variable} ${jetbrainsMono.variable} ${playfairDisplay.variable} antialiased bg-background text-foreground`}
+        className={`${jakarta.variable} ${jetbrainsMono.variable} ${playfairDisplay.variable} ${comico.variable} antialiased bg-background text-foreground`}
       >
         <SecurityProtection />
         {children}
