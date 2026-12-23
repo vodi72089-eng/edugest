@@ -987,6 +987,7 @@ function PricingView() {
 // ===== CREATE SCHOOL VIEW =====
 /* Brouillon du formulaire de création d'école (survit au rafraîchissement). */
 const CREATE_DRAFT_KEY = 'kelasi.createSchoolDraft'
+const CREATE_PW_KEY = 'kelasi.createSchoolPassword'
 
 function CreateSchoolView() {
   const { setCurrentView, login } = useEduGestStore()
@@ -1026,25 +1027,35 @@ function CreateSchoolView() {
 
   const updateForm = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }))
 
-  /* Brouillon : un rafraîchissement de la page (ou un retour arrière) ne doit
-     rien perdre. Stocké en sessionStorage (durée de l'onglet, jamais partagé
-     entre appareils) et effacé une fois l'école créée. */
+  /* Brouillon : un rafraîchissement, un redémarrage de l'app ou un retour
+     arrière ne doit rien perdre. Le formulaire (sauf mot de passe) est gardé
+     en localStorage 7 jours ; le mot de passe seulement le temps de l'onglet
+     (sessionStorage), pour ne jamais le laisser traîner indéfiniment. */
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem(CREATE_DRAFT_KEY)
+      const raw = localStorage.getItem(CREATE_DRAFT_KEY)
       if (raw) {
         const d = JSON.parse(raw) as {
+          v?: number
+          at?: number
           step?: 1 | 2 | 3 | 4
           infoPage?: 1 | 2
           form?: Partial<typeof form>
         }
-        if (d.form) {
-          setForm(f => ({ ...f, ...d.form }))
-          if (d.form.logo) setLogoPreview(d.form.logo)
+        const fresh = !d.at || Date.now() - d.at < 7 * 24 * 3600 * 1000
+        if (d.v === 1 && fresh) {
+          if (d.form) {
+            setForm(f => ({ ...f, ...d.form }))
+            if (d.form.logo) setLogoPreview(d.form.logo)
+          }
+          if (d.step) setStep(d.step)
+          if (d.infoPage) setInfoPage(d.infoPage)
+        } else {
+          localStorage.removeItem(CREATE_DRAFT_KEY)
         }
-        if (d.step) setStep(d.step)
-        if (d.infoPage) setInfoPage(d.infoPage)
       }
+      const pw = sessionStorage.getItem(CREATE_PW_KEY)
+      if (pw) setForm(f => ({ ...f, adminPassword: pw }))
     } catch {
       /* brouillon illisible : on repart de zéro */
     }
@@ -1055,10 +1066,13 @@ function CreateSchoolView() {
     if (!draftReady) return
     const timer = window.setTimeout(() => {
       try {
-        sessionStorage.setItem(
+        const { adminPassword, ...rest } = form
+        localStorage.setItem(
           CREATE_DRAFT_KEY,
-          JSON.stringify({ step, infoPage, form }),
+          JSON.stringify({ v: 1, at: Date.now(), step, infoPage, form: rest }),
         )
+        if (adminPassword) sessionStorage.setItem(CREATE_PW_KEY, adminPassword)
+        else sessionStorage.removeItem(CREATE_PW_KEY)
       } catch {
         /* stockage plein ou indisponible */
       }
@@ -1199,7 +1213,7 @@ function CreateSchoolView() {
         if (json.data.subscriptionRequest?.requestedTier) {
           toast.info(`Votre demande de formule ${getSubscriptionLabel(json.data.subscriptionRequest.requestedTier)} a été envoyée. Vous serez prévenu par email/WhatsApp dès la réponse.`)
         }
-        try { sessionStorage.removeItem(CREATE_DRAFT_KEY) } catch { /* stockage indisponible */ }
+        try { localStorage.removeItem(CREATE_DRAFT_KEY); sessionStorage.removeItem(CREATE_PW_KEY) } catch { /* stockage indisponible */ }
         setCurrentView('login')
       } else {
         toast.error(json.error || 'Erreur lors de la création')
@@ -1290,7 +1304,7 @@ function CreateSchoolView() {
                       subscriptionTier: 'FREEMIUM',
                     })
                     toast.success('Compte vérifié et connecté !')
-                    try { sessionStorage.removeItem(CREATE_DRAFT_KEY) } catch { /* stockage indisponible */ }
+                    try { localStorage.removeItem(CREATE_DRAFT_KEY); sessionStorage.removeItem(CREATE_PW_KEY) } catch { /* stockage indisponible */ }
                     setStep(4)
                   } else {
                     toast.success('Compte vérifié ! Connectez-vous.')

@@ -7,20 +7,34 @@ import { Cookie, X } from 'lucide-react'
    choix mémorisé localement. Aucun script tiers n'est chargé avant le choix. */
 
 const KEY = 'kelasi.cookieConsent'
+const COOKIE = 'kelasi_consent'
 /* Version du consentement : si la politique change, on redemande. */
 const VERSION = 1
 type Choice = 'accepted' | 'refused'
 
-/** Lit un consentement valide et à jour ; toute valeur douteuse est ignorée. */
+const isChoice = (v: unknown): v is Choice => v === 'accepted' || v === 'refused'
+
+/** Double stockage : localStorage + cookie first-party. Le cookie survit à un
+ *  nettoyage du stockage local (et inversement), donc le choix n'est pas
+ *  redemandé à chaque redémarrage. */
 function readConsent(): Choice | null {
   try {
     const raw = localStorage.getItem(KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as { v?: number; choice?: string }
-    if (parsed?.v !== VERSION) return null
-    return parsed.choice === 'accepted' || parsed.choice === 'refused'
-      ? parsed.choice
-      : null
+    if (raw) {
+      const parsed = JSON.parse(raw) as { v?: number; choice?: unknown }
+      if (parsed?.v === VERSION && isChoice(parsed.choice)) return parsed.choice
+    }
+  } catch {
+    /* stockage indisponible */
+  }
+  try {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE}=([^;]*)`))
+    if (!match) return null
+    const raw = decodeURIComponent(match[1])
+    const prefix = `v${VERSION}.`
+    if (!raw.startsWith(prefix)) return null
+    const value = raw.slice(prefix.length)
+    return isChoice(value) ? value : null
   } catch {
     return null
   }
@@ -44,6 +58,12 @@ export default function CookieConsent() {
       localStorage.setItem(KEY, JSON.stringify({ v: VERSION, choice, at: Date.now() }))
     } catch {
       /* stockage indisponible */
+    }
+    try {
+      const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+      document.cookie = `${COOKIE}=v${VERSION}.${choice}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`
+    } catch {
+      /* cookies bloqués : le localStorage suffit */
     }
     setVisible(false)
   }
