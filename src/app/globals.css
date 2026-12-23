@@ -2591,7 +2591,7 @@
   color: var(--edu-ivory);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__lead {
-  color: oklch(92% 0.012 90 / 0.74);
+  color: oklch(92% 0.012 90 / 0.86);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__ledger {
   border-top-color: rgba(255, 255, 255, 0.11);
@@ -2600,13 +2600,13 @@
   border-left-color: rgba(255, 255, 255, 0.1);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__ledger dt {
-  color: oklch(92% 0.012 90 / 0.5);
+  color: oklch(92% 0.012 90 / 0.68);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__ledger dd {
   color: oklch(95% 0.03 84);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__caption {
-  color: oklch(92% 0.012 90 / 0.4);
+  color: oklch(92% 0.012 90 / 0.6);
 }
 .bl-root[data-bl-theme='ancien'] .bl-hero__caption img {
   filter: brightness(0) invert(0.88) sepia(1) saturate(2.4) hue-rotate(350deg);
@@ -4906,14 +4906,15 @@
    Classes préfixées k-starfield ; teinte or de la marque au lieu du bleu. */
 .bl-hero__stars {
   z-index: 0;
-  opacity: 0.55;
+  opacity: 1;
   pointer-events: none;
 }
 .k-starfield {
   position: absolute;
   inset: 0;
-  --c: oklch(72% 0.15 65);
-  background-color: transparent;
+  /* Fidèle à l'élément d'origine : bleu électrique sur fond noir. */
+  --c: #09f;
+  background-color: #000;
   background-image: radial-gradient(4px 100px at 0px 235px, var(--c), #0000),
     radial-gradient(4px 100px at 300px 235px, var(--c), #0000),
     radial-gradient(1.5px 1.5px at 150px 117.5px, var(--c) 100%, #0000 150%),
