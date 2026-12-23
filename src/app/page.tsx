@@ -989,6 +989,15 @@ function CreateSchoolView() {
   const { setCurrentView, login } = useEduGestStore()
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [loading, setLoading] = useState(false)
+  /* Seuil de Doherty : le champ manquant se signale tout de suite (bordure
+     rouge + message), au lieu d'un simple toast qu'on peut rater. */
+  const [showErrors, setShowErrors] = useState(false)
+  const fieldClass = (value: string, extra = '') =>
+    `w-full bg-white/5 border rounded-xl px-4 py-3 text-white text-sm outline-none transition ${extra} ${
+      showErrors && !value
+        ? 'border-red-500/80 focus:border-red-500'
+        : 'border-white/10 focus:border-[#f5a623]/50'
+    }`
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [logoUploading, setLogoUploading] = useState(false)
   const [showAdminPassword, setShowAdminPassword] = useState(false)
@@ -1052,9 +1061,11 @@ function CreateSchoolView() {
 
   async function handleSubmit() {
     if (!form.name || !form.shortName || !form.email || !form.phone || !form.city || !form.province || !form.country) {
+      setShowErrors(true)
       toast.error('Veuillez remplir tous les champs obligatoires')
       return
     }
+    setShowErrors(false)
     if (step === 1) { setStep(2); return }
     if (step === 2) {
       if (!form.adminName || !form.adminEmail) {
@@ -1280,7 +1291,7 @@ function CreateSchoolView() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(160deg, #0a0f0d 0%, #0b1613 40%, #0d1f1a 100%)' }}>
+    <div className="min-h-screen w-full flex flex-col overflow-x-clip" style={{ background: 'linear-gradient(160deg, #0a0f0d 0%, #0b1613 40%, #0d1f1a 100%)' }}>
       {/* Nav */}
       <nav className="relative z-50 flex items-center justify-between px-6 sm:px-8 py-5">
         <button onClick={() => setCurrentView('login')} className="flex items-center"><BrandMark height={48} className="brightness-110" /></button>
@@ -1289,24 +1300,29 @@ function CreateSchoolView() {
         </button>
       </nav>
 
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-2xl">
-          {/* Step indicator */}
-          <div className="flex items-center gap-3 mb-8">
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-8 min-w-0">
+        <div className="w-full max-w-2xl min-w-0">
+          {/* Step indicator — sur mobile, les traits disparaissent et chaque
+              étape se partage la largeur pour ne jamais déborder de l'écran. */}
+          <ol className="flex items-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full min-w-0">
             {[
               { n: 1, label: 'Informations' },
               { n: 2, label: 'Compte admin' },
               { n: 3, label: 'Vérification' },
             ].map(s => (
-              <div key={s.n} className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-full grid place-items-center text-xs font-bold transition ${step >= s.n ? 'bg-[#f5a623] text-[#0a0f0d]' : 'bg-white/10 text-white/40'}`}>{s.n}</div>
-                <span className={`text-xs font-medium ${step >= s.n ? 'text-white' : 'text-white/40'}`}>{s.label}</span>
-                {s.n < 3 && <div className={`w-12 h-px ${step > s.n ? 'bg-[#f5a623]' : 'bg-white/10'}`} />}
-              </div>
+              <li
+                key={s.n}
+                aria-current={step === s.n ? 'step' : undefined}
+                className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-none"
+              >
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-full grid place-items-center text-[11px] sm:text-xs font-bold transition ${step >= s.n ? 'bg-[#f5a623] text-[#0a0f0d]' : 'bg-white/10 text-white/40'}`}>{s.n}</div>
+                <span className={`text-[11px] sm:text-xs font-medium leading-tight min-w-0 ${step >= s.n ? 'text-white' : 'text-white/40'}`}>{s.label}</span>
+                {s.n < 3 && <div className={`hidden sm:block w-12 h-px shrink-0 ${step > s.n ? 'bg-[#f5a623]' : 'bg-white/10'}`} />}
+              </li>
             ))}
-          </div>
+          </ol>
 
-          <div className="rounded-2xl p-6 sm:p-8" style={{ background: 'rgba(26, 37, 32, 0.4)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255, 255, 255, 0.08)', boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.4)' }}>
+          <div className="rounded-2xl p-6 sm:p-8 min-w-0 max-w-full" style={{ background: 'rgba(26, 37, 32, 0.4)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255, 255, 255, 0.08)', boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.4)' }}>
             {step === 1 && (
               <>
                 <h2 className="text-xl font-bold text-white mb-1">Créer votre école</h2>
@@ -1316,11 +1332,12 @@ function CreateSchoolView() {
                 <div className="mb-6">
                   <div className="flex items-center gap-2 mb-2">
                     <MapPin size={14} className="text-[#f5a623]" />
-                    <label className="text-xs font-medium text-white/60">Localisation automatique</label>
+                    <label className="text-xs font-medium text-white/60 whitespace-nowrap shrink-0">1 · Localisation</label>
                     <span className="text-[10px] text-[#f5a623]/70">• Cliquez sur la carte ou activez la géolocalisation</span>
                   </div>
-                  <div className="rounded-xl overflow-hidden border border-white/10">
+                  <div className="rounded-xl overflow-hidden border border-white/10 max-w-full">
                     <SchoolMap
+                      dark
                       latitude={form.latitude}
                       longitude={form.longitude}
                       onLocationChange={(lat, lng, address) => {
@@ -1341,21 +1358,33 @@ function CreateSchoolView() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2 flex items-center gap-3 pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f5a623]/85">2 · Identité de l’école</span>
+                    <span className="flex-1 h-px bg-white/10" aria-hidden="true" />
+                  </div>
                   <div className="sm:col-span-2">
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Nom de l&apos;école</label>
-                    <input value={form.name} onChange={e => updateForm('name', e.target.value)} placeholder="Ex: Complexe Scolaire Lumière" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input value={form.name} onChange={e => updateForm('name', e.target.value)} placeholder="Ex: Complexe Scolaire Lumière" aria-invalid={showErrors && !form.name} className={fieldClass(form.name)} />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Sigle</label>
-                    <input value={form.shortName} onChange={e => updateForm('shortName', e.target.value)} placeholder="Ex: CSL" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input value={form.shortName} onChange={e => updateForm('shortName', e.target.value)} placeholder="Ex: CSL" aria-invalid={showErrors && !form.shortName} className={fieldClass(form.shortName)} />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center gap-3 pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f5a623]/85">3 · Contact</span>
+                    <span className="flex-1 h-px bg-white/10" aria-hidden="true" />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Email</label>
-                    <input type="email" value={form.email} onChange={e => updateForm('email', e.target.value)} placeholder="contact@ecole.cd" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input type="email" value={form.email} onChange={e => updateForm('email', e.target.value)} placeholder="contact@ecole.cd" aria-invalid={showErrors && !form.email} className={fieldClass(form.email)} />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Téléphone</label>
-                    <input value={form.phone} onChange={e => updateForm('phone', e.target.value)} placeholder="+243 81 234 56 78" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input value={form.phone} onChange={e => updateForm('phone', e.target.value)} placeholder="+243 81 234 56 78" aria-invalid={showErrors && !form.phone} className={fieldClass(form.phone)} />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center gap-3 pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f5a623]/85">4 · Adresse</span>
+                    <span className="flex-1 h-px bg-white/10" aria-hidden="true" />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Adresse</label>
@@ -1363,15 +1392,19 @@ function CreateSchoolView() {
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Ville</label>
-                    <input value={form.city} onChange={e => updateForm('city', e.target.value)} placeholder="Auto-remplie par la carte" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input value={form.city} onChange={e => updateForm('city', e.target.value)} placeholder="Auto-remplie par la carte" aria-invalid={showErrors && !form.city} className={fieldClass(form.city)} />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Province</label>
-                    <input value={form.province} onChange={e => updateForm('province', e.target.value)} placeholder="Auto-remplie par la carte" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input value={form.province} onChange={e => updateForm('province', e.target.value)} placeholder="Auto-remplie par la carte" aria-invalid={showErrors && !form.province} className={fieldClass(form.province)} />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Pays</label>
-                    <input value={form.country} onChange={e => updateForm('country', e.target.value)} placeholder="Auto-remplie par la carte" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition" />
+                    <input value={form.country} onChange={e => updateForm('country', e.target.value)} placeholder="Auto-remplie par la carte" aria-invalid={showErrors && !form.country} className={fieldClass(form.country)} />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center gap-3 pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f5a623]/85">5 · Scolarité & options</span>
+                    <span className="flex-1 h-px bg-white/10" aria-hidden="true" />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Logo de l&apos;école</label>
@@ -1569,6 +1602,12 @@ function CreateSchoolView() {
               </>
             )}
 
+            {showErrors && (
+              <p role="alert" className="mt-5 text-xs font-medium text-red-400">
+                Les champs encadrés en rouge sont obligatoires.
+              </p>
+            )}
+
             {/* Actions */}
             <div className="flex items-center justify-between mt-8">
               {step > 1 && (
@@ -1588,6 +1627,21 @@ function CreateSchoolView() {
           </div>
         </div>
       </main>
+
+      {/* Gradient d'objectif : une fine barre en bas montre où l'on en est. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-[60] h-1 bg-white/10"
+        role="progressbar"
+        aria-label="Progression de la création de l'école"
+        aria-valuemin={1}
+        aria-valuemax={3}
+        aria-valuenow={step}
+      >
+        <div
+          className="h-full bg-[#f5a623] transition-[width] duration-300 ease-out"
+          style={{ width: `${(step / 3) * 100}%` }}
+        />
+      </div>
     </div>
   )
 }
@@ -1842,11 +1896,12 @@ function LoginView() {
       <div className="absolute bottom-0 left-0 w-[min(400px,100vw)] h-[400px] opacity-10 pointer-events-none z-0" style={{ background: 'radial-gradient(circle, oklch(60% 0.15 145 / 0.2), transparent 70%)' }} />
 
       {/* Top nav bar */}
-      <nav className="relative z-50 flex items-center justify-between px-6 sm:px-8 md:px-16 py-4 w-full shrink-0">
+      <nav className="relative z-50 flex items-center justify-between px-6 sm:px-8 md:px-16 py-3 sm:py-4 w-full shrink-0">
         <div className="flex items-center shrink-0 min-w-max">
           {/* Logo : simple marque visuelle. Le retour à l'accueil se fait via
               le bouton en haut à droite — un seul contrôle, pas de doublon. */}
-          <BrandMark height={40} className="brightness-110" />
+          <BrandMark height={32} className="brightness-110 sm:hidden" />
+          <BrandMark height={40} className="brightness-110 hidden sm:block" />
         </div>
         {!isDesktopApp() && (
           <button
@@ -1864,10 +1919,10 @@ function LoginView() {
       {/* Main content: animated book + login card — défilement NATUREL de la page
           (min-h-screen, pas de overflow-hidden) : le pied de page reste au bas de l'écran
           quand le contenu est court et est poussé vers le bas quand il dépasse */}
-      <main className="relative z-20 flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-6 py-6 gap-5">
+      <main className="relative z-20 flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-6 py-4 sm:py-6 gap-4 sm:gap-5">
         {/* Animated Book + Brand */}
-        <div className="text-center flex flex-col items-center gap-3 shrink-0">
-          <div className="edu-book mx-auto" style={{ transform: 'scale(0.9)' }}>
+        <div className="text-center flex flex-col items-center gap-2 sm:gap-3 shrink-0">
+          <div className="edu-book mx-auto" style={{ transform: 'scale(0.78)' }}>
             <div className="edu-book__pg-shadow"></div>
             <div className="edu-book__pg"></div>
             <div className="edu-book__pg edu-book__pg--2"></div>
@@ -1876,33 +1931,33 @@ function LoginView() {
             <div className="edu-book__pg edu-book__pg--5"></div>
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-1">
+            <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight mb-0.5 sm:mb-1">
               Kelasi<span className="font-black" style={{ color: 'oklch(72% 0.15 65)', fontWeight: 900, textShadow: '0 0 20px oklch(72% 0.15 65 / 0.4)' }}>360</span>
             </h1>
-            <p className="text-white/50 text-sm font-medium">
+            <p className="text-white/50 text-xs sm:text-sm font-medium">
               La plateforme de gestion scolaire
             </p>
           </div>
         </div>
 
         {/* Glass morphism login card */}
-        <div className="w-full max-w-[440px] rounded-2xl p-5 sm:p-6 shrink-0" style={{ background: 'rgba(26, 37, 32, 0.55)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 80px oklch(55% 0.15 175 / 0.05)' }}>
-          <div className="mb-5">
-            <h2 className="text-xl font-bold text-white tracking-tight mb-1">
+        <div className="w-full max-w-[440px] rounded-2xl p-4 sm:p-6 shrink-0" style={{ background: 'rgba(26, 37, 32, 0.55)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.5), 0 0 80px oklch(55% 0.15 175 / 0.05)' }}>
+          <div className="mb-4 sm:mb-5">
+            <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight mb-1">
               Connexion
             </h2>
-            <p className="text-sm text-white/50">
+            <p className="text-[13px] text-white/50">
               Parents, personnel de l&apos;école, direction et enseignants
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1.5">
               <label className="text-[13px] font-medium text-white/70">Email ou numéro WhatsApp</label>
               <input
                 type="text" value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="ex. parent@email.com ou +243 81..."
-                className="w-full px-4 py-3.5 rounded-xl text-sm text-white outline-none transition focus:ring-[3px] focus:ring-[oklch(55%_0.15_175_/_0.2)] focus:border-[oklch(55%_0.15_175_/_0.5)]"
+                className="w-full px-4 py-3 rounded-xl text-sm text-white outline-none transition focus:ring-[3px] focus:ring-[oklch(55%_0.15_175_/_0.2)] focus:border-[oklch(55%_0.15_175_/_0.5)]"
                 style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}
                 required
               />
@@ -1913,7 +1968,7 @@ function LoginView() {
                 <input
                   type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-4 py-3.5 pr-11 rounded-xl text-sm text-white outline-none transition focus:ring-[3px] focus:ring-[oklch(55%_0.15_175_/_0.2)] focus:border-[oklch(55%_0.15_175_/_0.5)]"
+                  className="w-full px-4 py-3 pr-11 rounded-xl text-sm text-white outline-none transition focus:ring-[3px] focus:ring-[oklch(55%_0.15_175_/_0.2)] focus:border-[oklch(55%_0.15_175_/_0.5)]"
                   style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}
                   required
                 />
@@ -1926,13 +1981,13 @@ function LoginView() {
                 </button>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[13px]">
+            <div className="flex items-center justify-between text-xs">
               <label className="flex items-center gap-2 cursor-pointer text-white/50">
                 <input type="checkbox" className="accent-[oklch(55%_0.15_175)] rounded" /> Se souvenir de moi
               </label>
               <button type="button" onClick={() => { setShowForgot(true); setForgotStep('phone'); setForgotCode(''); setForgotNewPassword(''); setForgotConfirm(''); }} className="font-medium hover:underline" style={{ color: 'oklch(72% 0.15 65 / 0.8)' }}>Mot de passe oublié ?</button>
             </div>
-            <button type="submit" disabled={loading || lockRemaining > 0} className="w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-all active:scale-[0.98]" style={{ background: 'oklch(55% 0.15 175)', color: 'oklch(97% 0.005 175)', boxShadow: '0 4px 16px oklch(55% 0.15 175 / 0.25)' }}>
+            <button type="submit" disabled={loading || lockRemaining > 0} className="w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-all active:scale-[0.98]" style={{ background: 'oklch(55% 0.15 175)', color: 'oklch(97% 0.005 175)', boxShadow: '0 4px 16px oklch(55% 0.15 175 / 0.25)' }}>
               {loading
                 ? <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 : lockRemaining > 0
@@ -1946,31 +2001,17 @@ function LoginView() {
             )}
           </form>
 
-          <div className="flex items-center gap-3 my-5 text-xs uppercase tracking-wider text-white/40">
+          <div className="flex items-center gap-3 my-4 text-xs uppercase tracking-wider text-white/40">
             <div className="flex-1 h-px bg-white/10" /> ou <div className="flex-1 h-px bg-white/10" />
           </div>
 
           <button
             onClick={() => { setShowWhatsappModal(true); setWaStep('phone'); setWaPhone(''); setWaCode('') }}
-            className="w-full py-3.5 rounded-xl text-white font-medium text-sm flex items-center justify-center gap-2 transition hover:opacity-90 hover:shadow-lg"
+            className="w-full py-3 rounded-xl text-white font-medium text-sm flex items-center justify-center gap-2 transition hover:opacity-90 hover:shadow-lg"
             style={{ background: 'oklch(60% 0.15 145)', boxShadow: '0 4px 12px oklch(60% 0.15 145 / 0.2)' }}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> Se connecter avec WhatsApp
           </button>
-
-          {/* Première connexion dans l'exe : la base locale est encore la seed
-              démo (aucun compte de l'école) — on récupère les données de
-              l'école depuis la plateforme, puis la connexion normale marche.
-              AFFICHÉ UNIQUEMENT DANS L'EXE (isDesktopApp) — inutile en web. */}
-          {isDesktopApp() && (
-            <button
-              type="button"
-              onClick={() => setShowPullModal(true)}
-              className="w-full py-3 rounded-xl text-white/90 font-medium text-[13px] flex items-center justify-center gap-2 border border-white/15 transition hover:bg-white/5"
-            >
-              <DatabaseZap size={16} /> Première connexion ? Récupérer mon école
-            </button>
-          )}
 
           {/* Téléchargement de l'app desktop (EXE Windows) — URL directe de la
               release (Content-Disposition: attachment) : le clic déclenche le
@@ -1989,13 +2030,13 @@ function LoginView() {
             </button>
           )}
 
-          <p className="text-center text-[13px] mt-5 text-white/50">
+          <p className="text-center text-[13px] mt-4 text-white/50">
             Pas encore de compte ? <button onClick={() => setCurrentView('create-school')} className="font-medium hover:underline" style={{ color: 'oklch(72% 0.15 65 / 0.8)' }}>Créer mon école</button>
           </p>
         </div>
 
         {/* Trust indicators below form */}
-        <div className="flex items-center gap-6 sm:gap-8 text-white/30 text-xs font-medium">
+        <div className="hidden sm:flex items-center gap-6 sm:gap-8 text-white/30 text-xs font-medium">
           <div className="flex items-center gap-1.5"><Shield size={14} /> Sécurisé</div>
           <div className="flex items-center gap-1.5"><Globe size={14} /> Afrique</div>
           <div className="flex items-center gap-1.5"><Award size={14} /> Certifié</div>
@@ -2003,7 +2044,7 @@ function LoginView() {
       </main>
 
       {/* Footer — collé au bas de la page (mt-auto), respecte la zone sûre iOS */}
-      <footer className="relative z-20 mt-auto w-full text-center text-[13px] text-white/30 py-5" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+      <footer className="relative z-20 mt-auto w-full text-center text-[13px] text-white/30 py-3 sm:py-5" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         © 2026 Kelasi 360
       </footer>
 
@@ -5257,7 +5298,7 @@ function ClassesView() {
           </div>
           <p className="text-[13px] ml-7" style={{ color: TEXT_MUTED_LUXE }}>{formatNumber(filteredClasses.length)} classes</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           {canManage && (
             <button onClick={() => setShowAddClass(true)} className="edu-gold-cta whitespace-nowrap shrink-0 px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2">
               <Plus size={14} /> Créer une classe
@@ -5272,7 +5313,7 @@ function ClassesView() {
             searchQuery={classSearch}
             onSearchChange={setClassSearch}
             itemTypeName="classe"
-            className="w-full max-w-sm"
+            className="w-full min-w-0 flex-1 sm:max-w-sm"
           />
         </div>
       </div>
@@ -5368,7 +5409,7 @@ function ClassesView() {
                 <X size={16} style={{ color: TEXT_MUTED_LUXE }} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto overflow-x-auto">
               {loadingStudents ? (
                 <div className="text-center py-12" style={{ color: TEXT_MUTED_LUXE }}>Chargement...</div>
               ) : classStudents.length === 0 ? (
@@ -6225,7 +6266,7 @@ function PaymentConfigView() {
               <button onClick={() => openFeeEditor()} className="mt-3 text-xs text-[#f5a623] font-medium hover:underline">Ajouter le premier frais</button>
             </div>
           ) : (
-            <div className="bg-white border border-[oklch(90%_0.01_175)] rounded-2xl overflow-hidden">
+            <div className="bg-white border border-[oklch(90%_0.01_175)] rounded-2xl overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-[oklch(90%_0.01_175)]">
@@ -6869,18 +6910,18 @@ function PaymentVerificationView() {
             </div>
           </div>
 
-          <div className="flex gap-3 mb-4">
+          <div className="flex flex-col sm:flex-row gap-3 mb-4">
             <input
               placeholder="Ex: REC-M1A2B3C4, BUL-26-0001, DIS-26-0002..."
               value={receiptSearch}
               onChange={e => setReceiptSearch(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleParentReceiptSearch()}
-              className="flex-1 px-4 py-3 border border-[oklch(90%_0.01_175)] rounded-xl text-sm outline-none focus:ring-2 focus:ring-[oklch(72%_0.15_65_/_0.3)] focus:border-[oklch(72%_0.15_65_/_0.5)]"
+              className="flex-1 min-w-0 px-4 py-3 border border-[oklch(90%_0.01_175)] rounded-xl text-sm outline-none focus:ring-2 focus:ring-[oklch(72%_0.15_65_/_0.3)] focus:border-[oklch(72%_0.15_65_/_0.5)]"
             />
             <button
               onClick={handleParentReceiptSearch}
               disabled={searching}
-              className="edu-gold-cta px-6 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+              className="edu-gold-cta px-6 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {searching ? <div className="h-4 w-4 border-2 border-[oklch(15%_0.02_250)] border-t-transparent rounded-full animate-spin" /> : <Search size={14} />}
               Vérifier
@@ -6888,7 +6929,7 @@ function PaymentVerificationView() {
             <button
               onClick={handleParentScanReceipt}
               disabled={searching}
-              className="px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-2 border border-[oklch(90%_0.01_175)] hover:border-[oklch(72%_0.15_65)] hover:shadow-sm transition disabled:opacity-50"
+              className="px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border border-[oklch(90%_0.01_175)] hover:border-[oklch(72%_0.15_65)] hover:shadow-sm transition disabled:opacity-50"
               style={{ color: TEXT_PRIMARY }}
             >
               {searching ? <div className="h-4 w-4 border-2 border-[oklch(72%_0.15_65)] border-t-transparent rounded-full animate-spin" /> : <Upload size={14} />}
@@ -7283,19 +7324,19 @@ function PaymentVerificationView() {
           </div>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
           <input
             placeholder="Ex: REC-M1A2B3C4, BUL-26-0001, DIS-26-0002..."
             value={staffReceiptSearch}
             onChange={e => setStaffReceiptSearch(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleStaffReceiptSearch()}
-            className="flex-1 px-4 py-3 border border-[oklch(90%_0.01_175)] rounded-xl text-sm outline-none focus:ring-2 focus:ring-[oklch(72%_0.15_65_/_0.3)] focus:border-[oklch(72%_0.15_65_/_0.5)]"
+            className="flex-1 min-w-0 px-4 py-3 border border-[oklch(90%_0.01_175)] rounded-xl text-sm outline-none focus:ring-2 focus:ring-[oklch(72%_0.15_65_/_0.3)] focus:border-[oklch(72%_0.15_65_/_0.5)]"
             style={{ color: TEXT_PRIMARY }}
           />
           <button
             onClick={handleStaffReceiptSearch}
             disabled={staffSearching}
-            className="edu-gold-cta px-6 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+            className="edu-gold-cta px-6 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {staffSearching ? <div className="h-4 w-4 border-2 border-[oklch(15%_0.02_250)] border-t-transparent rounded-full animate-spin" /> : <Search size={14} />}
             Vérifier
@@ -7303,7 +7344,7 @@ function PaymentVerificationView() {
           <button
             onClick={handleScanReceipt}
             disabled={scanning}
-            className="px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center gap-2 border border-[oklch(90%_0.01_175)] hover:border-[oklch(72%_0.15_65)] hover:shadow-sm transition disabled:opacity-50"
+            className="px-4 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border border-[oklch(90%_0.01_175)] hover:border-[oklch(72%_0.15_65)] hover:shadow-sm transition disabled:opacity-50"
             style={{ color: TEXT_PRIMARY }}
           >
             {scanning ? <div className="h-4 w-4 border-2 border-[oklch(72%_0.15_65)] border-t-transparent rounded-full animate-spin" /> : <Upload size={14} />}

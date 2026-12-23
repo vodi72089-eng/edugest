@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { BookOpen } from 'lucide-react'
 import {
-  PageSommaire,
   PageCh1,
   PageCh1b,
   PageCh2,
@@ -92,10 +92,13 @@ export default function BookStage({
   onCreate,
   onLogin,
   onPricing,
+  onOpen,
 }: {
   onCreate: () => void
   onLogin: () => void
   onPricing: () => void
+  /** Ouvre le livre en mode lecture (même lecteur que le héros). */
+  onOpen?: () => void
 }) {
   const sectionRef = useRef<HTMLElement>(null)
   const stageElRef = useRef<HTMLDivElement>(null)
@@ -698,6 +701,16 @@ export default function BookStage({
                 Feuilletez chaque page
               </span>
             </div>
+            {onOpen && (
+              <button
+                type="button"
+                className="bl-btn bl-btn--ink bl-btn--sm"
+                onClick={onOpen}
+              >
+                <BookOpen size={15} aria-hidden="true" className="bl-btn__icon" />
+                Ouvrir le livre
+              </button>
+            )}
           </header>
         )}
 
@@ -730,9 +743,8 @@ export default function BookStage({
               aria-hidden="true"
             />
             <div className="bl-book__inner" ref={innerRef}>
-              <div className="bl-sheet bl-sheet--left" data-page="0">
-                <PageSommaire />
-              </div>
+              {/* Page de garde vide : le livre commence au chapitre I. */}
+              <div className="bl-sheet bl-sheet--left" data-page="0" aria-hidden="true" />
 
               {LEAF_PAGES.map((lp, i) => (
                 <div className="bl-leaf" data-leaf={i + 1} key={i}>

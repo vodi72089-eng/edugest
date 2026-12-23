@@ -518,7 +518,7 @@ export default function MedicalView() {
           )}
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-sm">
           {dispensations.length === 0 ? (
             <div className="p-12 text-center text-slate-400">
               Aucune dispense de sport/EPS active.

@@ -21,6 +21,8 @@ interface SchoolMapProps {
   latitude: number | null
   longitude: number | null
   onLocationChange: (lat: number, lng: number, address?: Partial<AddressData>) => void
+  /** Variante pour les fonds sombres (inscription) : textes clairs. */
+  dark?: boolean
 }
 
 export interface AddressData {
@@ -169,7 +171,7 @@ function zoomForAccuracy(accuracy: number): number {
   return DEFAULT_ZOOM
 }
 
-export default function SchoolMap({ latitude, longitude, onLocationChange }: SchoolMapProps) {
+export default function SchoolMap({ latitude, longitude, onLocationChange, dark = false }: SchoolMapProps) {
   const [locating, setLocating] = useState(false)
   const [mapCenter, setMapCenter] = useState<[number, number]>(
     latitude && longitude ? [latitude, longitude] : DEFAULT_CENTER
@@ -267,7 +269,7 @@ export default function SchoolMap({ latitude, longitude, onLocationChange }: Sch
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <label className="text-[13px] font-medium flex items-center gap-1.5" style={{ color: '#1e293b' }}>
+        <label className="text-[13px] font-medium flex items-center gap-1.5" style={{ color: dark ? 'rgba(255,255,255,0.72)' : '#1e293b' }}>
           <MapPin size={14} /> Localisation sur la carte
           {geocoding && <span className="text-[11px] text-amber-600 flex items-center gap-1"><Loader2 size={10} className="animate-spin" /> Recherche d&apos;adresse...</span>}
         </label>
@@ -275,14 +277,14 @@ export default function SchoolMap({ latitude, longitude, onLocationChange }: Sch
           type="button"
           onClick={locate}
           disabled={locating}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium border border-[oklch(88%_0.01_175)] hover:bg-[oklch(97%_0.005_175)] transition disabled:opacity-50"
-          style={{ color: '#64748b' }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium border transition disabled:opacity-50 ${dark ? 'border-white/20 bg-white/5 hover:bg-white/10' : 'border-[oklch(88%_0.01_175)] hover:bg-[oklch(97%_0.005_175)]'}`}
+          style={{ color: dark ? 'rgba(255,255,255,0.8)' : '#64748b' }}
         >
           {locating ? <Loader2 size={12} className="animate-spin" /> : <Locate size={12} />}
           {locating ? 'Localisation...' : 'Me localiser'}
         </button>
       </div>
-      <div className="rounded-xl overflow-hidden border border-[oklch(88%_0.01_175)]" style={{ height: '250px' }}>
+      <div className={`rounded-xl overflow-hidden border ${dark ? 'border-white/10' : 'border-[oklch(88%_0.01_175)]'}`} style={{ height: '250px' }}>
         <MapContainer
           center={mapCenter}
           zoom={DEFAULT_ZOOM}
@@ -299,21 +301,21 @@ export default function SchoolMap({ latitude, longitude, onLocationChange }: Sch
           <FlyToCenter center={mapCenter} zoom={targetZoom} />
         </MapContainer>
       </div>
-      <p className="text-[11px] flex items-center flex-wrap gap-x-1" style={{ color: '#94a3b8' }}>
+      <p className="text-[11px] flex items-center flex-wrap gap-x-1" style={{ color: dark ? 'rgba(255,255,255,0.4)' : '#94a3b8' }}>
         <span>Cliquez sur la carte pour positionner l&apos;école. L&apos;adresse sera remplie automatiquement.</span>
         {locating && <span className="font-medium text-[oklch(72%_0.15_65)] flex items-center gap-1"><Loader2 size={10} className="animate-spin" /> Localisation automatique en cours…</span>}
         {!locating && source === 'gps' && latitude != null && longitude != null && (
-          <span className="ml-1 font-medium" style={{ color: '#64748b' }}>
+          <span className="ml-1 font-medium" style={{ color: dark ? 'rgba(255,255,255,0.62)' : '#64748b' }}>
             Position GPS détectée : {latitude.toFixed(4)}, {longitude.toFixed(4)}
           </span>
         )}
         {!locating && source === 'ip' && latitude != null && longitude != null && (
-          <span className="ml-1 font-medium" style={{ color: '#64748b' }}>
+          <span className="ml-1 font-medium" style={{ color: dark ? 'rgba(255,255,255,0.62)' : '#64748b' }}>
             Position approximative (par IP, au niveau du quartier) — cliquez sur la carte pour préciser
           </span>
         )}
         {!locating && !source && latitude != null && longitude != null && (
-          <span className="ml-1 font-medium" style={{ color: '#64748b' }}>
+          <span className="ml-1 font-medium" style={{ color: dark ? 'rgba(255,255,255,0.62)' : '#64748b' }}>
             Coordonnées: {latitude.toFixed(4)}, {longitude.toFixed(4)}
           </span>
         )}

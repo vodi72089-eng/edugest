@@ -420,7 +420,7 @@ export default function SupportView() {
             {canHandle ? `File complète — ${openCount} ticket(s) à traiter` : 'Tickets avec notre équipe + Agent IA disponible 24/7'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button onClick={() => setTab('tickets')} className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${tab === 'tickets' ? 'shadow-sm' : 'hover:opacity-80'}`}
             style={tab === 'tickets' ? { background: GOLD, color: '#0a0f0d' } : { background: 'oklch(95% 0.01 175)', color: TEXT_MUTED_LUXE }}>
             <TicketIcon size={15} className="inline mr-1.5 -mt-0.5" />Tickets
@@ -460,8 +460,8 @@ export default function SupportView() {
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-            <div className="relative flex-1">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:items-center">
+            <div className="relative flex-1 min-w-0">
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: TEXT_MUTED_LUXE }} />
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher (réf. ou sujet)…"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm outline-none border focus:border-[oklch(72%_0.15_65)] transition"
@@ -473,10 +473,10 @@ export default function SupportView() {
                 <AppSelect value={priorityFilter} onChange={setPriorityFilter} options={[{ value: '', label: 'Toutes priorités' }, ...PRIORITIES]} className="w-full sm:w-40" />
               </>
             )}
-            <button onClick={() => setShowForm(v => !v)} className="px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition" style={{ background: GOLD, color: '#0a0f0d' }}>
+            <button onClick={() => setShowForm(v => !v)} className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition" style={{ background: GOLD, color: '#0a0f0d' }}>
               <Plus size={15} className="inline mr-1 -mt-0.5" />{showForm ? 'Fermer' : 'Nouveau ticket'}
             </button>
-            <button onClick={load} className="px-3 py-2.5 rounded-xl grid place-items-center transition hover:opacity-80" style={{ background: 'oklch(95% 0.01 175)' }} aria-label="Rafraîchir">
+            <button onClick={load} className="min-h-11 px-3 py-2.5 rounded-xl grid place-items-center transition hover:opacity-80" style={{ background: 'oklch(95% 0.01 175)' }} aria-label="Rafraîchir">
               <RefreshCw size={15} style={{ color: TEXT_MUTED_LUXE }} />
             </button>
           </div>

@@ -407,7 +407,7 @@ export default function MedicalRecordsView() {
 
       {/* Liste des documents */}
       <div className="rounded-2xl overflow-hidden" style={{ background: '#fff', border: '1px solid oklch(91% 0.01 175)' }}>
-        <div className="max-h-[62vh] overflow-y-auto">
+        <div className="max-h-[62vh] overflow-y-auto overflow-x-auto">
           {loading ? (
             <div className="p-12 text-center">
               <RefreshCw size={24} className="animate-spin mx-auto mb-3" style={{ color: 'oklch(55% 0.02 175)' }} />

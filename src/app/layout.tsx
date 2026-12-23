@@ -4,6 +4,7 @@ import "./globals.css";
 import "leaflet/dist/leaflet.css";
 import { Toaster } from "sonner";
 import SecurityProtection from "@/components/SecurityProtection";
+import CookieConsent from "@/components/CookieConsent";
 
 // Polices AUTO-HÉBERGÉES (src/fonts/, sous-ensemble latin, fichiers variables).
 // Pourquoi ? `next/font/google` télécharge les fontes depuis fonts.googleapis.com
@@ -71,6 +72,7 @@ export default function RootLayout({
       >
         <SecurityProtection />
         {children}
+        <CookieConsent />
         <Toaster position="top-right" richColors />
       </body>
     </html>

@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 import gsap from 'gsap'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import {
-  PageSommaire,
   PageCh1,
   PageCh1b,
   PageCh2,
@@ -38,7 +37,10 @@ const LEAF_PAGES: Array<{ front: ReactNode; back: ReactNode }> = [
 ]
 
 const LAST = LEAF_PAGES.length
-const LAST_PAGE = LAST * 2 + 1
+/* Le sommaire n'est plus une page : le livre s'ouvre directement sur le
+   chapitre I. Pages mobiles = Ch1, Ch1b, Ch2, Ch2b, Ch3, Ch3b, Ch4, Ch4b,
+   Épilogue → le dernier index est LAST * 2. */
+const LAST_PAGE = LAST * 2
 const FLAT_QUERY = '(max-width: 900px), (prefers-reduced-motion: reduce)'
 const SINGLE_QUERY = '(max-width: 900px) and (prefers-reduced-motion: no-preference)'
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -661,7 +663,6 @@ export default function HeroReader({
 
   const mobilePages = useMemo<ReactNode[]>(
     () => [
-      <PageSommaire key="m0" />,
       <PageCh1 key="m1" />,
       <PageCh1b key="m2" />,
       <PageCh2 key="m3" />,
@@ -729,9 +730,8 @@ export default function HeroReader({
           <div className="bl-book__stack bl-book__stack--l" aria-hidden="true" />
           <div className="bl-book__stack bl-book__stack--r" aria-hidden="true" />
           <div className="bl-book__inner" ref={innerRef}>
-            <div className="bl-sheet bl-sheet--left" data-page="0">
-              <PageSommaire />
-            </div>
+            {/* Page de garde vide : le contenu commence à droite, chapitre I. */}
+            <div className="bl-sheet bl-sheet--left" data-page="0" aria-hidden="true" />
 
             {LEAF_PAGES.map((lp, i) => (
               <div className="bl-leaf" data-leaf={i + 1} key={i}>

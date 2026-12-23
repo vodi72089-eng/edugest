@@ -527,7 +527,7 @@ export const PAGE_RUNNING = [
 
 /** Libellé du haut de scène pour chaque double page (0 → 4). */
 export const SPREAD_LABELS = [
-  { kicker: 'Ouverture', title: 'Sommaire & Chapitre I' },
+  { kicker: 'Chapitre I', title: 'Élèves & classes' },
   { kicker: 'Chapitre II', title: 'Paiements' },
   { kicker: 'Chapitre III', title: 'WhatsApp' },
   { kicker: 'Chapitre IV', title: 'Pilotage & sécurité' },

@@ -41,6 +41,7 @@ import SystemParcoursExplorer from '@/components/views/SystemParcoursExplorer'
 import { AnimatedCounter } from '@/components/animated'
 import BookStage from './BookStage'
 import HeroReader from './HeroReader'
+import SendButton from './SendButton'
 import {
   AmbientScore,
   NARRATION,
@@ -972,10 +973,6 @@ export default function BookLanding({
 
         <div className="container-premium bl-hero__grid">
           <div className="bl-hero__copy" data-hero-copy>
-            <p className="bl-hero__kicker">
-              <span className="bl-hero__kicker-line" aria-hidden="true" />
-              Édition 2026 · Gestion scolaire
-            </p>
             <h1 id="bl-hero-title" className="bl-hero__title font-playfair">
               Toute votre école tient dans un seul{' '}
               <em>registre.</em>
@@ -986,13 +983,7 @@ export default function BookLanding({
               registre clair, daté et toujours à jour.
             </p>
             <div className="bl-hero__actions">
-              <button
-                type="button"
-                className="bl-btn bl-btn--gold"
-                onClick={goCreate}
-              >
-                Créer mon école
-              </button>
+              <SendButton onClick={goCreate} />
               <button
                 type="button"
                 className="bl-btn bl-btn--ghost"
@@ -1069,6 +1060,7 @@ export default function BookLanding({
         onCreate={goCreate}
         onLogin={goLogin}
         onPricing={goPricing}
+        onOpen={() => setHeroOpen(true)}
       />
 
       {/* ===== REGISTRE PUBLIC DES ÉCOLES ===== */}
