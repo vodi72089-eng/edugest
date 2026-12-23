@@ -407,6 +407,19 @@ async function getEffectivePermissions(role: string, schoolId: string | null): P
   return permissionsEngine.effectivePermissions(role, tier);
 }
 
+/** Vérifie qu'un utilisateur déjà authentifié possède une permission effective. */
+export async function userHasPermission(
+  user: { role: string; schoolId: string | null },
+  permission: string
+): Promise<boolean> {
+  try {
+    const perms = await getEffectivePermissions(user.role, user.schoolId);
+    return perms.includes('*') || perms.includes(permission);
+  } catch {
+    return false;
+  }
+}
+
 export async function requirePermission(request: NextRequest, permission: string): Promise<{ user: AuthUser } | { error: Response }> {
   const authResult = await requireAuth(request);
   if ('error' in authResult) return authResult;

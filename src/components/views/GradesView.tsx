@@ -166,6 +166,10 @@ export default function GradesView() {
           params.set('studentId', selectedChildId)
         }
       } else {
+        // L'API exige l'école : sans ce paramètre elle répond 403
+        // « School ID required » (vue Notes vide pour l'admin plateforme).
+        const schoolId = getActiveSchoolId() || userData?.schoolId
+        if (schoolId) params.set('schoolId', schoolId)
         if (selectedClass) params.set('classId', selectedClass)
       }
       params.set('trimester', selectedTrimester)

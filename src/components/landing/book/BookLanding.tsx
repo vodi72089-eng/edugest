@@ -44,7 +44,6 @@ import BookStage from './BookStage'
 import HeroReader from './HeroReader'
 import SendButton from './SendButton'
 import StarfieldPattern from './StarfieldPattern'
-import CursorHalo from './CursorHalo'
 import {
   AmbientScore,
   NARRATION,
@@ -527,7 +526,13 @@ export default function BookLanding({
     audio: HTMLAudioElement | null
     abort: AbortController
     utter: SpeechSynthesisUtterance | null
+    /** Bascule la voix vers la double page indiquée (lecture en cours). */
+    playSpread: (spread: number) => void
   } | null>(null)
+  /** Double page visible dans la scène du livre (#livre), tenue à jour par
+   *  BookStage via `kelasi:spread-change`. */
+  const spreadRef = useRef(0)
+  const spreadTimerRef = useRef(0)
 
   /* ── Hero : ouverture du livre puis lecteur feuilletable ────────────────── */
 
@@ -584,6 +589,8 @@ export default function BookLanding({
   const stopNarration = useCallback(() => {
     const session = narrRef.current
     narrRef.current = null
+    window.clearTimeout(spreadTimerRef.current)
+    spreadTimerRef.current = 0
     if (session) releaseNarration(session)
     try {
       window.speechSynthesis?.cancel()
@@ -632,8 +639,11 @@ export default function BookLanding({
       audio: audioEl,
       abort,
       utter: null,
+      playSpread: () => {},
     }
     narrRef.current = session
+    window.clearTimeout(spreadTimerRef.current)
+    spreadTimerRef.current = 0
     setReading(true)
     let voice: SpeechSynthesisVoice | null = null
     const emit = (name: string, detail: Record<string, unknown>) => {
@@ -654,6 +664,9 @@ export default function BookLanding({
       }, 900)
     }
 
+    let playToken = 0
+    let activeChapter = -1
+
     /* Repli : voix du navigateur, si l'audio Gemini est indisponible. */
     const speakChunks = (
       chapterIndex: number,
@@ -662,12 +675,13 @@ export default function BookLanding({
       ratios: Array<{ start: number; end: number }>,
       chunkIndex: number,
     ) => {
-      if (!alive() || !synth) return
+      if (!alive() || !synth || activeChapter !== chapterIndex) return
       if (chunkIndex >= chunks.length) {
-        session.timer = window.setTimeout(
-          () => playChapter(chapterIndex + 1),
-          420,
-        )
+        session.timer = window.setTimeout(() => {
+          if (alive() && activeChapter === chapterIndex) {
+            playChapter(chapterIndex + 1)
+          }
+        }, 420)
         return
       }
       const text = chunks[chunkIndex]
@@ -695,7 +709,7 @@ export default function BookLanding({
         if (done) return
         done = true
         window.clearTimeout(session.watch)
-        if (!alive()) return
+        if (!alive() || activeChapter !== chapterIndex) return
         speakChunks(chapterIndex, chapterSpread, chunks, ratios, chunkIndex + 1)
       }
       utterance.onend = next
@@ -718,15 +732,36 @@ export default function BookLanding({
       }
     }
 
-    let playToken = 0
-
     const playChapter = (chapterIndex: number) => {
       if (!alive()) return
       if (chapterIndex >= NARRATION.length) {
         finish()
         return
       }
+      // Coupe proprement le chapitre en cours (changement de double page
+      // pendant la lecture) avant de démarrer le nouveau.
+      activeChapter = chapterIndex
+      window.clearTimeout(session.timer)
+      window.clearTimeout(session.watch)
+      cancelAnimationFrame(session.raf)
+      session.raf = 0
+      if (session.utter && synth) {
+        try {
+          synth.cancel()
+        } catch {
+          /* synthèse vocale indisponible */
+        }
+        session.utter = null
+      }
+      if (audioEl) {
+        audioEl.onended = null
+        audioEl.onplaying = null
+        audioEl.onerror = null
+        audioEl.onstalled = null
+        audioEl.pause()
+      }
       const chapter = NARRATION[chapterIndex]
+      spreadRef.current = chapter.spread
       const chunks = chapter.paragraphs.flatMap(splitForSpeech)
       const total = chunks.reduce((sum, c) => sum + c.length, 0) || 1
       let cursor = 0
@@ -857,9 +892,32 @@ export default function BookLanding({
       }
     }
 
+    // Le lecteur peut avoir tourné les pages avant d'activer la voix : on
+    // démarre sur le chapitre de la double page affichée (la plus proche à
+    // défaut), pas systématiquement sur l'ouverture.
+    session.playSpread = (spread: number) => {
+      if (!alive()) return
+      let idx = NARRATION.findIndex((c) => c.spread === spread)
+      if (idx < 0) {
+        idx = NARRATION.reduce(
+          (best, c, i) =>
+            Math.abs(c.spread - spread) <
+            Math.abs(NARRATION[best].spread - spread)
+              ? i
+              : best,
+          0,
+        )
+      }
+      if (idx === activeChapter) return
+      playChapter(idx)
+    }
+
+    const startSpread = Math.max(0, Math.min(4, spreadRef.current))
+    let startIndex = NARRATION.findIndex((c) => c.spread === startSpread)
+    if (startIndex < 0) startIndex = 0
     // Démarre immédiatement : play() reste dans le geste de l'utilisateur
     // (politique d'autoplay des navigateurs).
-    playChapter(0)
+    playChapter(startIndex)
   }, [closeHeroReader, heroOpen, releaseNarration])
 
   const toggleReading = useCallback(() => {
@@ -867,8 +925,37 @@ export default function BookLanding({
     else startNarration()
   }, [startNarration, stopNarration])
 
+  // La double page change (défilement, pastille, feuilletage mobile) : la
+  // voix en cours s'y raccorde au lieu de s'arrêter ou de rester en arrière.
+  useEffect(() => {
+    const onSpread = (e: Event) => {
+      const spread = (e as CustomEvent<{ spread?: number }>).detail?.spread
+      if (typeof spread !== 'number') return
+      spreadRef.current = spread
+      window.clearTimeout(spreadTimerRef.current)
+      spreadTimerRef.current = 0
+      if (!narrRef.current) return
+      // Petit délai : un défilement rapide traverse plusieurs doubles pages,
+      // on ne bascule la voix que sur celle où le lecteur s'arrête.
+      spreadTimerRef.current = window.setTimeout(() => {
+        spreadTimerRef.current = 0
+        if (narrRef.current && spreadRef.current === spread) {
+          narrRef.current.playSpread(spread)
+        }
+      }, 240)
+    }
+    window.addEventListener('kelasi:spread-change', onSpread)
+    return () => {
+      window.clearTimeout(spreadTimerRef.current)
+      spreadTimerRef.current = 0
+      window.removeEventListener('kelasi:spread-change', onSpread)
+    }
+  }, [])
+
   useEffect(
     () => () => {
+      window.clearTimeout(spreadTimerRef.current)
+      spreadTimerRef.current = 0
       const session = narrRef.current
       narrRef.current = null
       if (session) releaseNarration(session)
@@ -886,11 +973,13 @@ export default function BookLanding({
   useEffect(() => {
     const hero = heroRef.current
     const stage = heroStageRef.current
+    const parallax = heroParallaxRef.current
     const canvas = heroCanvasRef.current
     const poster = heroPosterRef.current
     const opener = heroOpenerRef.current
     const openerCanvas = heroOpenerCanvasRef.current
-    if (!hero || !stage || !canvas || !opener || !openerCanvas) return
+    if (!hero || !stage || !parallax || !canvas || !opener || !openerCanvas)
+      return
 
     const reduce = prefersReduced()
     let cancelled = false
@@ -986,6 +1075,64 @@ export default function BookLanding({
       drawForScroll()
     }
 
+    /* Parallaxe du livre fermé : le volume s'incline et se décale doucement
+       sous le pointeur. Réservée aux pointeurs fins (souris) : au toucher le
+       livre reste droit, et Safari iOS n'applique pas de 3D à l'élément en
+       mix-blend-mode. */
+    let stopParallax: (() => void) | null = null
+    if (
+      !reduce &&
+      window.matchMedia('(pointer: fine)').matches &&
+      window.matchMedia('(hover: hover)').matches
+    ) {
+      gsap.set(parallax, {
+        transformPerspective: 900,
+        transformStyle: 'preserve-3d',
+      })
+      const rotY = gsap.quickTo(parallax, 'rotationY', {
+        duration: 0.8,
+        ease: 'power3.out',
+      })
+      const rotX = gsap.quickTo(parallax, 'rotationX', {
+        duration: 0.8,
+        ease: 'power3.out',
+      })
+      const movX = gsap.quickTo(parallax, 'x', {
+        duration: 0.9,
+        ease: 'power3.out',
+      })
+      const movY = gsap.quickTo(parallax, 'y', {
+        duration: 0.9,
+        ease: 'power3.out',
+      })
+      const onMove = (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return
+        const r = hero.getBoundingClientRect()
+        const nx = (e.clientX - r.left) / r.width - 0.5
+        const ny = (e.clientY - r.top) / r.height - 0.5
+        rotY(nx * 16)
+        rotX(-ny * 10)
+        movX(nx * 18)
+        movY(ny * 12)
+      }
+      const onLeave = () => {
+        rotY(0)
+        rotX(0)
+        movX(0)
+        movY(0)
+      }
+      hero.addEventListener('pointermove', onMove)
+      hero.addEventListener('pointerleave', onLeave)
+      stopParallax = () => {
+        hero.removeEventListener('pointermove', onMove)
+        hero.removeEventListener('pointerleave', onLeave)
+        gsap.killTweensOf(parallax)
+        gsap.set(parallax, {
+          clearProps: 'transform,transformPerspective,transformStyle',
+        })
+      }
+    }
+
     heroApiRef.current = { open: openBook, reset: resetBook }
     window.addEventListener('scroll', onScroll, { passive: true })
 
@@ -1011,6 +1158,7 @@ export default function BookLanding({
     return () => {
       cancelled = true
       if (bootOpen !== null) window.clearTimeout(bootOpen)
+      stopParallax?.()
       window.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(raf)
       openTween?.kill()
@@ -1026,7 +1174,6 @@ export default function BookLanding({
 
   return (
     <div className="bl-root" data-bl-theme={theme}>
-      <CursorHalo />
       <div className="bl-topbar">
         <button
           type="button"

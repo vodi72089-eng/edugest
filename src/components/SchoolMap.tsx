@@ -142,7 +142,7 @@ async function locateByIp(): Promise<IpLocation | null> {
  * dégradé — souvent le centroïde du pays, à ±50 km — était traité comme un fix
  * d'habitation et zoomait au niveau du bâtiment sur un endroit faux.
  */
-function tryGps(): Promise<{ lat: number; lng: number; accuracy: number } | null> {
+function tryGps(highAccuracy = true): Promise<{ lat: number; lng: number; accuracy: number } | null> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null)
     navigator.geolocation.getCurrentPosition(
@@ -155,7 +155,7 @@ function tryGps(): Promise<{ lat: number; lng: number; accuracy: number } | null
       // maximumAge: 0 → jamais une position mise en cache (une vieille position
       // donnait l'impression que « ma position » était fausse) ; délai plus
       // large pour laisser le GPS froid converger au lieu de retomber sur l'IP.
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      { enableHighAccuracy: highAccuracy, timeout: highAccuracy ? 12000 : 6000, maximumAge: 0 }
     )
   })
 }
@@ -230,11 +230,18 @@ export default function SchoolMap({ latitude, longitude, onLocationChange, dark 
   const locate = useCallback(async () => {
     setLocating(true)
     try {
-      const gps = await tryGps()
+      const gps = await tryGps(true)
       // Un fix trop imprécis (souvent le centroïde du pays sur un poste sans
       // GPS) est IGNORÉ : on préfère l'IP, au moins rattachée à la bonne ville.
       if (gps && gps.accuracy <= GPS_MAX_ACCURACY_M) {
         await applyPosition(gps.lat, gps.lng, 'gps', { accuracy: gps.accuracy })
+        return
+      }
+      // Second essai rapide (Wi-Fi / antenne, sans GPS matériel) : souvent bien
+      // meilleur que l'IP quand le fix haute précision a expiré.
+      const quick = gps ? null : await tryGps(false)
+      if (quick && quick.accuracy <= GPS_MAX_ACCURACY_M) {
+        await applyPosition(quick.lat, quick.lng, 'gps', { accuracy: quick.accuracy })
         return
       }
       const ip = await locateByIp()
@@ -314,7 +321,7 @@ export default function SchoolMap({ latitude, longitude, onLocationChange, dark 
         )}
         {!locating && source === 'ip' && latitude != null && longitude != null && (
           <span className="ml-1 font-medium" style={{ color: dark ? 'rgba(255,255,255,0.62)' : '#64748b' }}>
-            Position approximative (par IP, au niveau du quartier) — cliquez sur la carte pour préciser
+            Position approximative (par IP) — appuyez sur « Me localiser » pour votre position exacte, ou cliquez sur la carte
           </span>
         )}
         {!locating && !source && latitude != null && longitude != null && (

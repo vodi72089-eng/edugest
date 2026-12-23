@@ -2566,7 +2566,7 @@ function LoginView() {
 }
 
 // ===== SIDEBAR =====
-function Sidebar({ desktopVisible = true, isMobileDevice = false }: { desktopVisible?: boolean; isMobileDevice?: boolean }) {
+function Sidebar({ desktopVisible = true, isMobileDevice = false, mobileBarHidden = false, onToggleMobileBar }: { desktopVisible?: boolean; isMobileDevice?: boolean; mobileBarHidden?: boolean; onToggleMobileBar?: () => void }) {
   const { userRole, userData, currentView, setCurrentView, logout, setDisciplineTab, activeSchoolId, setActiveSchoolId } = useEduGestStore()
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   // Loi de Miller / Hick : ne montrer d'abord que les rubriques essentielles,
@@ -2994,7 +2994,27 @@ HEAD_TEACHER: [
       </aside>
 
       {/* Barre inférieure mobile : les destinations proviennent du menu autorisé du rôle. */}
-      {isMobileDevice && <div className={`kelasi-mobile-bottom-bar fixed inset-x-0 bottom-0 z-[60] ${mobileKeyboardOpen ? 'hidden' : ''}`} style={{ background: 'rgba(10, 15, 13, 0.96)', borderTop: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {isMobileDevice && mobileBarHidden && (
+        <button
+          type="button"
+          onClick={onToggleMobileBar}
+          aria-label="Afficher la barre de menu"
+          className="fixed right-3 z-[61] grid h-12 w-12 place-items-center rounded-full border shadow-xl"
+          style={{ bottom: 'calc(0.9rem + env(safe-area-inset-bottom))', background: 'rgba(10, 15, 13, 0.96)', borderColor: 'rgba(255,255,255,0.16)', color: '#f5a623', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' }}
+        >
+          <Menu size={20} aria-hidden="true" />
+        </button>
+      )}
+      {isMobileDevice && !mobileBarHidden && <div className={`kelasi-mobile-bottom-bar fixed inset-x-0 bottom-0 z-[60] ${mobileKeyboardOpen ? 'hidden' : ''}`} style={{ background: 'rgba(10, 15, 13, 0.96)', borderTop: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <button
+          type="button"
+          onClick={onToggleMobileBar}
+          aria-label="Masquer la barre de menu"
+          className="absolute right-3 -top-3.5 z-10 grid h-8 w-11 place-items-center rounded-full border border-white/15 text-white/70 shadow-md"
+          style={{ background: 'rgba(10, 15, 13, 0.96)' }}
+        >
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
         <nav
           aria-label="Navigation principale"
           className="grid gap-1 px-1.5 pt-1.5 pb-1"
@@ -4526,6 +4546,17 @@ function PlatformPullModal({ onClose, onConnected }: { onClose: () => void; onCo
 
 function DashboardLayout() {
   const [sidebarVisible, setSidebarVisible] = useState(true)
+  /* Barre de menu mobile repliable : masquée, le contenu occupe toute la
+     hauteur de l'écran ; un bouton flottant la fait revenir. Choix mémorisé. */
+  const [mobileBarHidden, setMobileBarHidden] = useState(() => {
+    if (typeof window === 'undefined') return false
+    try { return localStorage.getItem('kelasi.mobileBarHidden') === '1' } catch { return false }
+  })
+  const toggleMobileBar = () => {
+    const next = !mobileBarHidden
+    setMobileBarHidden(next)
+    try { localStorage.setItem('kelasi.mobileBarHidden', next ? '1' : '0') } catch { /* stockage indisponible */ }
+  }
   // Détection explicite du téléphone : la largeur seule ne doit jamais remplacer
   // le menu d'un ordinateur par la navigation mobile.
   // Détection explicite du téléphone : la largeur seule ne doit jamais remplacer
@@ -4648,10 +4679,15 @@ function DashboardLayout() {
   }, [])
   return (
     <div className={`min-h-screen grid grid-cols-1 ${!isMobileDevice && sidebarVisible ? 'lg:grid-cols-[240px_1fr]' : ''}`} style={{ background: IVORY }}>
-      <Sidebar desktopVisible={sidebarVisible} isMobileDevice={isMobileDevice} />
+      <Sidebar
+        desktopVisible={sidebarVisible}
+        isMobileDevice={isMobileDevice}
+        mobileBarHidden={mobileBarHidden}
+        onToggleMobileBar={toggleMobileBar}
+      />
       <div className="flex min-w-0 flex-col overflow-x-clip lg:overflow-x-visible">
         <Topbar sidebarVisible={sidebarVisible} onToggleSidebar={() => setSidebarVisible(v => !v)} isMobileDevice={isMobileDevice} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8 overflow-y-auto">
+        <main className={`flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto ${isMobileDevice && !mobileBarHidden ? 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]' : 'pb-4 sm:pb-6'} lg:pb-8`}>
           <MainContent />
         </main>
       </div>

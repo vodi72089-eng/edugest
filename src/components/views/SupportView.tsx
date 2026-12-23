@@ -84,7 +84,21 @@ function PriorityPill({ priority }: { priority: string }) {
 // Interface d'accueil centrée (logo + accroche) façon assistant moderne, avec
 // un grand champ arrondi : pastilles d'actions réelles + flèche d'envoi.
 function AgentChatPanel() {
-  interface Msg { role: 'user' | 'assistant'; content: string }
+  interface Proposal {
+    kind: string
+    params: Record<string, unknown>
+    label: string
+    summary: string
+    details: string[]
+    confirmLabel: string
+  }
+  interface Msg {
+    role: 'user' | 'assistant'
+    content: string
+    proposal?: Proposal
+    status?: 'pending' | 'confirmed' | 'cancelled' | 'failed'
+    result?: { ok: boolean; summary: string; details: string[] }
+  }
   type Mode = 'chat' | 'agent'
   interface Access {
     tier: string
@@ -143,8 +157,13 @@ function AgentChatPanel() {
       if (!res.ok && j.code === 'AGENT_MODE_LOCKED' && mode === 'agent') {
         setMode('chat')
         setMessages(prev => [...prev, { role: 'assistant', content: j.error || 'Le mode Agent n’est pas disponible pour votre forfait.' }])
-      } else if (res.ok && j.data?.reply) {
-        setMessages(prev => [...prev, { role: 'assistant', content: j.data.reply }])
+      } else if (res.ok && (j.data?.reply || j.data?.proposal)) {
+        const proposal = j.data?.proposal as Proposal | undefined
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: j.data?.reply || (proposal ? proposal.summary : ''),
+          ...(proposal ? { proposal, status: 'pending' as const } : {}),
+        }])
       } else {
         setMessages(prev => [...prev, { role: 'assistant', content: j.error || 'Une erreur est survenue — réessayez ou ouvrez un ticket.' }])
       }
@@ -153,6 +172,52 @@ function AgentChatPanel() {
     } finally {
       setSending(false)
     }
+  }
+
+  // ── Confirmation / annulation d'une action sensible proposée par l'agent ──
+  // Rien n'est exécuté avant le clic sur « Confirmer » ; le serveur revalide
+  // alors forfait, rôle, école et données, puis journalise l'action.
+  const [confirmingIndex, setConfirmingIndex] = useState<number | null>(null)
+
+  async function confirmAction(index: number) {
+    const target = messages[index]
+    if (!target?.proposal || target.status !== 'pending' || confirmingIndex !== null) return
+    setConfirmingIndex(index)
+    try {
+      const res = await authFetch('/api/support/agent', {
+        method: 'POST',
+        body: JSON.stringify({ confirmAction: { kind: target.proposal.kind, params: target.proposal.params } }),
+      })
+      const j = await res.json()
+      if (j.data?.quota) setAccess(j.data.quota as Access)
+      if (res.ok && j.data?.executed) {
+        const ex = j.data.executed as { ok: boolean; summary: string; details: string[] }
+        const result = { ok: !!ex.ok, summary: ex.summary || '', details: Array.isArray(ex.details) ? ex.details : [] }
+        setMessages(prev => prev.map((m, i) => i === index
+          ? { ...m, status: result.ok ? 'confirmed' as const : 'failed' as const, result }
+          : m))
+        if (result.ok) toast.success(result.summary || 'Action exécutée')
+        else toast.error(result.summary || 'Action refusée ou échouée')
+      } else {
+        const errMsg = j.error || 'L’action n’a pas pu être exécutée.'
+        setMessages(prev => prev.map((m, i) => i === index
+          ? { ...m, status: 'failed' as const, result: { ok: false, summary: errMsg, details: [] } }
+          : m))
+        toast.error(errMsg)
+        if (j.code === 'AGENT_MODE_LOCKED' && j.data?.quota) setAccess(j.data.quota as Access)
+      }
+    } catch {
+      toast.error('Erreur réseau — l’action n’a pas été exécutée.')
+    } finally {
+      setConfirmingIndex(null)
+    }
+  }
+
+  function cancelAction(index: number) {
+    if (confirmingIndex !== null) return
+    setMessages(prev => prev.map((m, i) => i === index && m.status === 'pending'
+      ? { ...m, status: 'cancelled' as const }
+      : m))
   }
 
   // Rapport de bug : la description (champ en cours ou dernier message client)
@@ -338,9 +403,82 @@ function AgentChatPanel() {
                     style={m.role === 'user' ? { background: 'oklch(93% 0.01 175)' } : { background: 'white', border: '1px solid oklch(93% 0.01 175)' }}>
                     {m.role === 'user' ? <User size={14} style={{ color: TEXT_MUTED_LUXE }} /> : <BrandLogo height={20} variant="mark" />}
                   </span>
-                  <div className={`max-w-[85%] sm:max-w-[78%] px-4 py-2.5 rounded-2xl text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
-                    style={m.role === 'user' ? { background: 'oklch(95% 0.05 65)', color: 'oklch(25% 0.05 65)' } : { color: TEXT_PRIMARY }}>
-                    {m.content}
+                  <div className={`max-w-[85%] sm:max-w-[78%] flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                    {!!m.content && (
+                      <div className={`px-4 py-2.5 rounded-2xl text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
+                        style={m.role === 'user' ? { background: 'oklch(95% 0.05 65)', color: 'oklch(25% 0.05 65)' } : { color: TEXT_PRIMARY }}>
+                        {m.content}
+                      </div>
+                    )}
+                    {m.proposal && (
+                      <div
+                        className="w-full rounded-2xl border px-4 py-3 text-[13px]"
+                        style={{
+                          borderColor: m.status === 'confirmed' ? 'oklch(85% 0.08 155)' : m.status === 'failed' ? 'oklch(85% 0.08 25)' : 'oklch(85% 0.1 75)',
+                          background: m.status === 'confirmed' ? 'oklch(97.5% 0.03 155)' : m.status === 'cancelled' ? 'oklch(98.5% 0.004 175)' : 'oklch(99% 0.015 80)',
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5 font-bold mb-1" style={{ color: TEXT_PRIMARY }}>
+                          <ShieldCheck size={14} style={{ color: GOLD }} />
+                          {m.proposal.label}
+                        </div>
+                        <p className="mb-1.5" style={{ color: TEXT_MUTED_LUXE }}>{m.proposal.summary}</p>
+                        {m.proposal.details?.length > 0 && (
+                          <ul className="space-y-0.5 mb-1 list-disc pl-4" style={{ color: TEXT_PRIMARY }}>
+                            {m.proposal.details.map((d, di) => <li key={di}>{d}</li>)}
+                          </ul>
+                        )}
+                        {m.status === 'pending' && (
+                          <div className="flex flex-wrap gap-2 mt-2.5">
+                            <button
+                              type="button"
+                              onClick={() => confirmAction(i)}
+                              disabled={confirmingIndex !== null}
+                              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-bold transition hover:opacity-85 disabled:opacity-50"
+                              style={{ background: GOLD, color: '#0a0f0d' }}
+                            >
+                              <CheckCircle2 size={13} />
+                              {confirmingIndex === i ? 'Exécution…' : m.proposal.confirmLabel}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => cancelAction(i)}
+                              disabled={confirmingIndex !== null}
+                              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-semibold border transition hover:opacity-85 disabled:opacity-50"
+                              style={{ borderColor: 'oklch(88% 0.01 175)', color: TEXT_MUTED_LUXE, background: 'white' }}
+                            >
+                              <XCircle size={13} />
+                              Annuler
+                            </button>
+                          </div>
+                        )}
+                        {m.status === 'cancelled' && (
+                          <p className="mt-1.5 text-[11px] font-semibold" style={{ color: TEXT_MUTED_LUXE }}>
+                            Action annulée — rien n’a été modifié.
+                          </p>
+                        )}
+                        {m.result && (
+                          <div
+                            className="mt-2 rounded-xl px-3 py-2 text-[12px]"
+                            style={{
+                              background: m.result.ok ? 'oklch(96% 0.04 155)' : 'oklch(96% 0.03 25)',
+                              color: m.result.ok ? 'oklch(38% 0.09 155)' : DANGER,
+                            }}
+                          >
+                            <p className="font-bold flex items-center gap-1.5">
+                              {m.result.ok ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                              {m.result.ok ? 'Action exécutée' : 'Action refusée ou échouée'}
+                            </p>
+                            {!!m.result.summary && <p className="mt-0.5">{m.result.summary}</p>}
+                            {m.result.details?.length > 0 && (
+                              <ul className="mt-1 space-y-0.5 list-disc pl-4">
+                                {m.result.details.map((d, di) => <li key={di}>{d}</li>)}
+                              </ul>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

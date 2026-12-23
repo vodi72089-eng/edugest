@@ -290,22 +290,35 @@ export async function chatWithAi(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({ model, messages }),
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '').then(t => t.slice(0, 300));
-      throw new Error(`Fournisseur « ${provider} » : HTTP ${res.status}${errText ? ` — ${errText}` : ''}`);
+    // Les offres gratuites limitent souvent le débit (429) ou renvoient une
+    // réponse vide : un second essai bref évite de faire échouer l'agent.
+    let lastError = 'Réponse vide du fournisseur.';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+        },
+        body: JSON.stringify({ model, messages }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '').then(t => t.slice(0, 300));
+        lastError = `Fournisseur « ${provider} » : HTTP ${res.status}${errText ? ` — ${errText}` : ''}`;
+        if ((res.status === 429 || res.status >= 500) && attempt === 0) {
+          await new Promise(r => setTimeout(r, 900));
+          continue;
+        }
+        throw new Error(lastError);
+      }
+      const data = await res.json();
+      const reply = data?.choices?.[0]?.message?.content || '';
+      if (reply.trim() || attempt === 1) return { reply, provider, model };
+      lastError = 'Réponse vide du fournisseur.';
+      await new Promise(r => setTimeout(r, 500));
     }
-    const data = await res.json();
-    const reply = data?.choices?.[0]?.message?.content || '';
-    return { reply, provider, model };
+    throw new Error(lastError);
   } finally {
     clearTimeout(timer);
   }

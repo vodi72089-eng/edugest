@@ -9,6 +9,11 @@ import { chatWithAiChain } from '@/lib/ai-providers';
 import {
   buildAgentSystemPrompt, knowledgeFullText, type AgentMode,
 } from '@/lib/agent-knowledge';
+import {
+  listAvailableActions, buildActionsPromptSection, extractAgentAction,
+  runReadAction, prepareWriteAction, executeWriteAction,
+  type AgentActionContext, type AgentActionProposal,
+} from '@/lib/agent-actions';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AGENT IA SUPPORT (« notre agent pour répondre aux clients »)
@@ -22,7 +27,7 @@ import {
 // Chaque échange est journalisé (AuditLog → Hermes en prod).
 // ═══════════════════════════════════════════════════════════════════════════
 
-interface ChatMessage { role: 'user' | 'assistant'; content: string }
+interface ChatMessage { role: 'user' | 'assistant' | 'system'; content: string }
 
 function startOfToday(): Date {
   const d = new Date();
@@ -220,12 +225,18 @@ async function resolveAccount(user: AuthUser): Promise<AccountInfo> {
   }
 
   const limits = getTierLimits(tier);
+  // L'admin principal de l'école (propriétaire) dispose d'un Agent IA
+  // illimité, quel que soit le forfait de l'école.
+  const unlimited = user.role === 'SCHOOL_ADMIN';
+  if (unlimited) {
+    lines.push('- Admin principal de l’école : quota Agent IA illimité (toutes questions).');
+  }
   return {
     isPlatformStaff: false,
     tier,
-    agentDaily: limits.agentDaily,
+    agentDaily: unlimited ? null : limits.agentDaily,
     usedToday,
-    remaining: Math.max(0, limits.agentDaily - usedToday),
+    remaining: unlimited ? null : Math.max(0, limits.agentDaily - usedToday),
     canAgentMode: canUseAgentMode(tier),
     contextBlock: lines.join('\n'),
     openTickets,
@@ -261,12 +272,39 @@ export async function POST(request: NextRequest) {
     if ('error' in authResult) return authResult.error;
     const { user } = authResult;
 
+    const body = await request.json().catch(() => ({}));
+
+    // ── Confirmation d'une action sensible proposée par l'agent ─────────────
+    // Le client renvoie exactement l'action proposée ({ kind, params }) ; elle
+    // est revalidée intégralement (forfait, permissions, école, données) puis
+    // exécutée. Le quota de questions n'est pas consommé par une confirmation.
+    if (body && typeof body === 'object' && body.confirmAction) {
+      const confirm = body.confirmAction as { kind?: unknown; params?: unknown };
+      const kind = typeof confirm.kind === 'string' ? confirm.kind : '';
+      const params = confirm.params && typeof confirm.params === 'object' && !Array.isArray(confirm.params)
+        ? (confirm.params as Record<string, unknown>)
+        : {};
+      const account = await resolveAccount(user);
+      if (!account.canAgentMode) {
+        return NextResponse.json({
+          error: `Les actions sensibles nécessitent le mode Agent (forfaits ${AGENT_MODE_TIERS.join(' et ')}).`,
+          code: 'AGENT_MODE_LOCKED',
+          data: quotaPayload(account),
+        }, { status: 403 });
+      }
+      if (!kind) return NextResponse.json({ error: 'Action manquante.' }, { status: 400 });
+      if (!checkRateLimit(`agent-confirm:${user.id}`, 20, 5 * 60 * 1000)) {
+        return NextResponse.json({ error: 'Trop d\u2019actions confirmées — réessayez dans quelques minutes.' }, { status: 429 });
+      }
+      const executed = await executeWriteAction({ user, canAgentMode: account.canAgentMode }, kind, params);
+      return NextResponse.json({ data: { executed, quota: quotaPayload(account) } });
+    }
+
     // Anti-abus : 20 messages / 5 min / utilisateur
     if (!checkRateLimit(`agent:${user.id}`, 20, 5 * 60 * 1000)) {
       return NextResponse.json({ error: 'Trop de messages — laissez l\u2019agent souffler un instant.' }, { status: 429 });
     }
 
-    const body = await request.json();
     const message = String(body.message || '').trim().slice(0, 2000);
     if (!message) return NextResponse.json({ error: 'Message vide' }, { status: 400 });
     const mode: AgentMode = body.mode === 'agent' ? 'agent' : 'chat';
@@ -312,27 +350,118 @@ export async function POST(request: NextRequest) {
       contextBlock: account.contextBlock,
       openTickets: account.openTickets,
     });
-    // En mode Agent, la base documentaire complète est jointe (toute l'app).
-    const fullPrompt = mode === 'agent'
-      ? `${systemPrompt}\n\nBASE DOCUMENTAIRE COMPLÈTE :\n${knowledgeFullText()}`
-      : systemPrompt;
+    // ── Actions agentiques disponibles pour ce compte ───────────────────────
+    // Lectures : exécutées directement (cloisonnées école + permission).
+    // Actions sensibles : uniquement proposées en mode Agent, puis exécutées
+    // après confirmation explicite via body.confirmAction (jamais ici).
+    const actionCtx: AgentActionContext = {
+      user,
+      canAgentMode: mode === 'agent' && account.canAgentMode,
+    };
+    const availableActions = await listAvailableActions(actionCtx);
+    const readKinds = new Set<string>(availableActions.filter(a => !a.sensitive).map(a => String(a.kind)));
+    const actionsSection = buildActionsPromptSection(availableActions);
 
-    let reply = '';
-    try {
-      // Équipe configurée (bascule auto) ou config unique historique.
-      const out = await chatWithAiChain([
+    // En mode Agent, la base documentaire complète est jointe (toute l'app).
+    const fullPrompt = `${
+      mode === 'agent'
+        ? `${systemPrompt}\n\nBASE DOCUMENTAIRE COMPLÈTE :\n${knowledgeFullText()}`
+        : systemPrompt
+    }\n\n${actionsSection}`;
+
+    interface ChatResult {
+      reply: string;
+      proposal: AgentActionProposal | null;
+      proposalError: string | null;
+    }
+
+    async function runAgentConversation(): Promise<ChatResult> {
+      const convo: ChatMessage[] = [
         { role: 'system', content: fullPrompt },
         ...history,
         { role: 'user', content: message },
-      ]);
-      reply = out.reply;
-      if (out.failovers.length > 0) {
-        console.warn(`[Support:agent] Bascule IA : ${out.failovers.map(f => f.from).join(' → ')} → ${out.provider}`);
+      ];
+      const MAX_STEPS = 4;
+      let finalReply = '';
+      let proposal: AgentActionProposal | null = null;
+      let proposalError: string | null = null;
+
+      for (let step = 0; step < MAX_STEPS; step++) {
+        // Équipe configurée (bascule auto) ou config unique historique.
+        const out = await chatWithAiChain(convo);
+        if (out.failovers.length > 0) {
+          console.warn(`[Support:agent] Bascule IA : ${out.failovers.map(f => f.from).join(' → ')} → ${out.provider}`);
+        }
+        const raw = out.reply || '';
+        if (!raw.trim()) break;
+
+        const parsed = extractAgentAction(raw);
+        finalReply = parsed.cleanText;
+        if (!parsed.action) {
+          if (parsed.error && !finalReply) finalReply = 'Je n\u2019ai pas pu déclencher l\u2019action demandée — reformulez votre demande.';
+          break;
+        }
+
+        const { kind, params } = parsed.action;
+
+        // ── Lecture : exécution immédiate puis réponse rédigée sur données réelles
+        if (readKinds.has(kind)) {
+          const readResult = await runReadAction(actionCtx, kind, params);
+          const resultText = readResult.ok ? readResult.text : `ÉCHEC : ${readResult.error || 'action impossible'}`;
+          if (step === MAX_STEPS - 1) {
+            finalReply = `${parsed.cleanText || 'Voici le résultat réel :'}\n\n${resultText}`;
+            break;
+          }
+          convo.push({ role: 'assistant', content: parsed.cleanText.slice(0, 1500) || `Je consulte les données (${kind}).` });
+          convo.push({
+            role: 'user',
+            content:
+              `RÉSULTAT RÉEL DE L'ACTION « ${kind} » (${readResult.ok ? 'succès' : 'échec'}) :\n${resultText}\n\n` +
+              'Rédige maintenant la réponse finale à l\u2019utilisateur en t\u2019appuyant uniquement sur ces données réelles. ' +
+              'N\u2019émets un nouveau marqueur que si une autre action est strictement nécessaire.',
+          });
+          continue;
+        }
+
+        // ── Action sensible : préparation, jamais d'exécution automatique
+        const prep = await prepareWriteAction(actionCtx, kind, params);
+        if (prep.ok) {
+          proposal = prep.proposal;
+          if (!finalReply.trim()) finalReply = prep.proposal.summary;
+          break;
+        }
+        proposalError = prep.error;
+        if (step === MAX_STEPS - 1) {
+          finalReply = `${finalReply ? `${finalReply}\n\n` : ''}⚠️ ${prep.error}`.trim();
+          break;
+        }
+        convo.push({ role: 'assistant', content: parsed.cleanText.slice(0, 1500) || `Je prépare l\u2019action (${kind}).` });
+        convo.push({
+          role: 'user',
+          content:
+            `L'action « ${kind} » n'a pas pu être préparée : ${prep.error}\n` +
+            'Explique clairement à l\u2019utilisateur ce qui bloque et ce qu\u2019il doit corriger. N\u2019émets pas de nouveau marqueur pour cette action.',
+        });
       }
+
+      if (!proposal && proposalError && finalReply && !finalReply.includes(proposalError)) {
+        finalReply = `${finalReply}\n\n⚠️ ${proposalError}`.trim();
+      }
+      return { reply: finalReply, proposal, proposalError };
+    }
+
+    let reply = '';
+    let proposal: AgentActionProposal | null = null;
+    let proposalError: string | null = null;
+    try {
+      const result = await runAgentConversation();
+      reply = result.reply;
+      proposal = result.proposal;
+      proposalError = result.proposalError;
     } catch (e) {
       console.error('[Support:agent] Provider error:', e instanceof Error ? e.message : e);
     }
-    if (!reply.trim()) {
+    if (!reply.trim() && !proposal) {
       return NextResponse.json({
         error: 'L\u2019agent n\u2019a pas pu générer de réponse — reformulez ou ouvrez un ticket.',
         hint: 'Si le problème persiste : aucun fournisseur IA n\u2019est actif. Le super admin doit configurer l\u2019équipe IA (Contrôle plateforme → Assistant IA → Enregistrer l\u2019équipe).',
@@ -344,7 +473,10 @@ export async function POST(request: NextRequest) {
       userId: user.id, userName: user.name, userRole: user.role,
       entityType: 'SupportAgent', entityId: null,
       details: `Agent IA (${mode}) consulté : « ${message.slice(0, 80)} »`,
-      meta: { mode, tier: account.tier, questionLength: message.length, replyLength: reply.length },
+      meta: {
+        mode, tier: account.tier, questionLength: message.length, replyLength: reply.length,
+        proposalKind: proposal?.kind || null, proposalError: proposalError || undefined,
+      },
     });
 
     const nextQuota = quotaPayload({
@@ -422,7 +554,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ data: { reply, bugTicketRef, mode, quota: nextQuota } });
+    return NextResponse.json({
+      data: {
+        reply,
+        proposal,
+        proposalError,
+        bugTicketRef,
+        mode,
+        quota: nextQuota,
+      },
+    });
   } catch (error) {
     console.error('[Support:agent] POST error:', error);
     return NextResponse.json({ error: sanitizeError(error) }, { status: 500 });

@@ -113,6 +113,12 @@ export default function BookStage({
 
   const [flat, setFlat] = useState(false)
   const [spread, setSpread] = useState(0)
+  /** Double page courante (lue par les effets sans attendre un rendu). */
+  const spreadRef = useRef(0)
+  /** Fenêtre pendant laquelle un défilement est piloté par la narration :
+   *  on n'émet pas de changement manuel pour ne pas renvoyer la voix en
+   *  arrière pendant le trajet vers le chapitre lu. */
+  const narrDriveRef = useRef(0)
 
   // Repli mobile / mouvement réduit (écouté en direct si la fenêtre change).
   useEffect(() => {
@@ -170,7 +176,12 @@ export default function BookStage({
     const onNarrate = (e: Event) => {
       if (flat) return
       const spread = (e as CustomEvent<{ spread?: number }>).detail?.spread
-      if (typeof spread === 'number') goToSpread(spread)
+      if (typeof spread !== 'number') return
+      // Déjà sur la double page lue : rien à défiler (évite un saut inutile
+      // quand la voix s'aligne sur la page où se trouve le lecteur).
+      if (spread === spreadRef.current) return
+      narrDriveRef.current = performance.now() + 900
+      goToSpread(spread)
     }
     window.addEventListener('kelasi:narrate-spread', onNarrate)
     return () =>
@@ -185,6 +196,8 @@ export default function BookStage({
     const onNarrate = (e: Event) => {
       const spread = (e as CustomEvent<{ spread?: number }>).detail?.spread
       if (typeof spread !== 'number') return
+      if (spread === spreadRef.current) return
+      narrDriveRef.current = performance.now() + 1100
       const section = sectionRef.current
       const page = section?.querySelector<HTMLElement>(
         `[data-page="${2 * spread + 1}"]`,
@@ -221,6 +234,54 @@ export default function BookStage({
     return () => {
       if (raf) cancelAnimationFrame(raf)
       window.removeEventListener('kelasi:narrate-spread', onNarrate)
+    }
+  }, [flat])
+
+  // Mode empilé (mobile / mouvement réduit) : le défilement manuel d'une page
+  // à l'autre signale la double page courante pour que la voix suive aussi.
+  useEffect(() => {
+    if (!flat) return
+    const section = sectionRef.current
+    if (!section) return
+    let raf = 0
+    const sync = () => {
+      raf = 0
+      const pages = section.querySelectorAll<HTMLElement>('[data-page]')
+      if (!pages.length) return
+      const mid = window.innerHeight / 2
+      let bestPage = 0
+      let bestDist = Number.POSITIVE_INFINITY
+      pages.forEach((el) => {
+        const r = el.getBoundingClientRect()
+        if (r.height <= 0) return
+        const dist =
+          r.top <= mid && r.bottom >= mid
+            ? 0
+            : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid))
+        if (dist < bestDist) {
+          bestDist = dist
+          bestPage = Number(el.dataset.page) || 0
+        }
+      })
+      const next = Math.max(0, Math.min(4, Math.floor(bestPage / 2)))
+      if (next === spreadRef.current) return
+      spreadRef.current = next
+      setSpread(next)
+      if (performance.now() > narrDriveRef.current) {
+        window.dispatchEvent(
+          new CustomEvent('kelasi:spread-change', { detail: { spread: next } }),
+        )
+      }
+    }
+    const onScroll = () => {
+      if (raf) return
+      raf = requestAnimationFrame(sync)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    sync()
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (raf) cancelAnimationFrame(raf)
     }
   }, [flat])
 
@@ -641,7 +702,17 @@ export default function BookStage({
       const label = Math.min(4, Math.max(0, Math.floor(s + 0.45)))
       if (label !== lastLabel) {
         lastLabel = label
+        spreadRef.current = label
         setSpread(label)
+        // Changement de double page à l'initiative du lecteur (défilement ou
+        // pastille) : on le signale pour que la narration s'y raccorde.
+        if (performance.now() > narrDriveRef.current) {
+          window.dispatchEvent(
+            new CustomEvent('kelasi:spread-change', {
+              detail: { spread: label },
+            }),
+          )
+        }
       }
       const progress = clamp01(u / U_MAX)
       if (Math.abs(progress - lastProgress) > 0.0005) {
