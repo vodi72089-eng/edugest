@@ -152,7 +152,10 @@ function tryGps(): Promise<{ lat: number; lng: number; accuracy: number } | null
         accuracy: typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : Number.POSITIVE_INFINITY,
       }),
       () => resolve(null),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      // maximumAge: 0 → jamais une position mise en cache (une vieille position
+      // donnait l'impression que « ma position » était fausse) ; délai plus
+      // large pour laisser le GPS froid converger au lieu de retomber sur l'IP.
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     )
   })
 }

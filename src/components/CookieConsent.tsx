@@ -7,6 +7,24 @@ import { Cookie, X } from 'lucide-react'
    choix mémorisé localement. Aucun script tiers n'est chargé avant le choix. */
 
 const KEY = 'kelasi.cookieConsent'
+/* Version du consentement : si la politique change, on redemande. */
+const VERSION = 1
+type Choice = 'accepted' | 'refused'
+
+/** Lit un consentement valide et à jour ; toute valeur douteuse est ignorée. */
+function readConsent(): Choice | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { v?: number; choice?: string }
+    if (parsed?.v !== VERSION) return null
+    return parsed.choice === 'accepted' || parsed.choice === 'refused'
+      ? parsed.choice
+      : null
+  } catch {
+    return null
+  }
+}
 const INK = 'oklch(20% 0.024 200)'
 const MUTED = 'oklch(45% 0.02 220)'
 const LINE = 'oklch(90% 0.01 175)'
@@ -15,21 +33,15 @@ export default function CookieConsent() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    let stored: string | null = null
-    try {
-      stored = localStorage.getItem(KEY)
-    } catch {
-      /* stockage indisponible : on ne force rien */
-    }
-    if (stored) return
+    if (readConsent()) return
     // Seuil de Doherty : le bandeau arrive vite, sans bloquer la page.
     const timer = window.setTimeout(() => setVisible(true), 700)
     return () => window.clearTimeout(timer)
   }, [])
 
-  const decide = (choice: 'accepted' | 'refused') => {
+  const decide = (choice: Choice) => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ choice, at: Date.now() }))
+      localStorage.setItem(KEY, JSON.stringify({ v: VERSION, choice, at: Date.now() }))
     } catch {
       /* stockage indisponible */
     }

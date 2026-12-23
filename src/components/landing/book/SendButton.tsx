@@ -27,13 +27,21 @@ function Letters({ text, offset = 0 }: { text: string; offset?: number }) {
 
 export default function SendButton({
   label = 'Créer mon école',
+  sentLabel = "C'est parti",
+  compact = false,
   onClick,
 }: {
   label?: string
+  sentLabel?: string
+  compact?: boolean
   onClick: () => void
 }) {
   return (
-    <button type="button" className="k-send" onClick={onClick}>
+    <button
+      type="button"
+      className={`k-send${compact ? ' k-send--sm' : ''}`}
+      onClick={onClick}
+    >
       <div className="k-send__outline" />
       <div className="k-send__state k-send__state--default">
         <div className="k-send__icon">
@@ -88,7 +96,7 @@ export default function SendButton({
             </g>
           </svg>
         </div>
-        <Letters text="C'est parti" offset={5} />
+        <Letters text={sentLabel} offset={5} />
       </div>
     </button>
   )

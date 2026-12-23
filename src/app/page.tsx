@@ -379,7 +379,7 @@ function SchoolsOverviewMap({ schools }: { schools: SchoolData[] }) {
   }
 
   return (
-    <MapContainer center={center} zoom={single ? 15 : 5} style={{ height: 400, borderRadius: 12 }} className="z-0">
+    <MapContainer center={center} zoom={single ? 15 : 5} style={{ height: 'clamp(220px, 46vw, 400px)', borderRadius: 12 }} className="z-0">
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap" />
       {!single && schoolsWithCoords.length > 1 && <FitBounds />}
       {schoolsWithCoords.map(s => (
@@ -985,6 +985,9 @@ function PricingView() {
 }
 
 // ===== CREATE SCHOOL VIEW =====
+/* Brouillon du formulaire de création d'école (survit au rafraîchissement). */
+const CREATE_DRAFT_KEY = 'kelasi.createSchoolDraft'
+
 function CreateSchoolView() {
   const { setCurrentView, login } = useEduGestStore()
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
@@ -992,6 +995,10 @@ function CreateSchoolView() {
   /* Seuil de Doherty : le champ manquant se signale tout de suite (bordure
      rouge + message), au lieu d'un simple toast qu'on peut rater. */
   const [showErrors, setShowErrors] = useState(false)
+  /* Une étape = une page : la première page ne montre que la carte et
+     l'identité, la seconde le contact, l'adresse et les options. */
+  const [infoPage, setInfoPage] = useState<1 | 2>(1)
+  const [draftReady, setDraftReady] = useState(false)
   const fieldClass = (value: string, extra = '') =>
     `w-full bg-white/5 border rounded-xl px-4 py-3 text-white text-sm outline-none transition ${extra} ${
       showErrors && !value
@@ -1018,6 +1025,46 @@ function CreateSchoolView() {
   })
 
   const updateForm = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }))
+
+  /* Brouillon : un rafraîchissement de la page (ou un retour arrière) ne doit
+     rien perdre. Stocké en sessionStorage (durée de l'onglet, jamais partagé
+     entre appareils) et effacé une fois l'école créée. */
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(CREATE_DRAFT_KEY)
+      if (raw) {
+        const d = JSON.parse(raw) as {
+          step?: 1 | 2 | 3 | 4
+          infoPage?: 1 | 2
+          form?: Partial<typeof form>
+        }
+        if (d.form) {
+          setForm(f => ({ ...f, ...d.form }))
+          if (d.form.logo) setLogoPreview(d.form.logo)
+        }
+        if (d.step) setStep(d.step)
+        if (d.infoPage) setInfoPage(d.infoPage)
+      }
+    } catch {
+      /* brouillon illisible : on repart de zéro */
+    }
+    setDraftReady(true)
+  }, [])
+
+  useEffect(() => {
+    if (!draftReady) return
+    const timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(
+          CREATE_DRAFT_KEY,
+          JSON.stringify({ step, infoPage, form }),
+        )
+      } catch {
+        /* stockage plein ou indisponible */
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [draftReady, step, infoPage, form])
   const [eduSysSearch, setEduSysSearch] = useState('')
   const [eduSysOpen, setEduSysOpen] = useState(false)
   const eduSysRef = useRef<HTMLDivElement>(null)
@@ -1039,6 +1086,18 @@ function CreateSchoolView() {
   async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    // Garde-fou avant l'envoi : une image trop lourde peut faire ramer ou
+    // recharger la page, et on perdrait le formulaire (désormais conservé).
+    if (!file.type.startsWith('image/')) {
+      toast.error('Choisissez une image (JPG, PNG, WebP…)')
+      e.target.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image trop lourde : 5 Mo maximum')
+      e.target.value = ''
+      return
+    }
     setLogoUploading(true)
     try {
       // Client-side preview
@@ -1060,13 +1119,25 @@ function CreateSchoolView() {
   }
 
   async function handleSubmit() {
+    // Étape 1, page 1 : on ne demande que l'identité, puis page suivante.
+    if (step === 1 && infoPage === 1) {
+      if (!form.name || !form.shortName) {
+        setShowErrors(true)
+        toast.error('Indiquez au moins le nom et le sigle de l’école')
+        return
+      }
+      setShowErrors(false)
+      setInfoPage(2)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     if (!form.name || !form.shortName || !form.email || !form.phone || !form.city || !form.province || !form.country) {
       setShowErrors(true)
       toast.error('Veuillez remplir tous les champs obligatoires')
       return
     }
     setShowErrors(false)
-    if (step === 1) { setStep(2); return }
+    if (step === 1) { setStep(2); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (step === 2) {
       if (!form.adminName || !form.adminEmail) {
         toast.error('Veuillez remplir les informations du compte administrateur')
@@ -1128,6 +1199,7 @@ function CreateSchoolView() {
         if (json.data.subscriptionRequest?.requestedTier) {
           toast.info(`Votre demande de formule ${getSubscriptionLabel(json.data.subscriptionRequest.requestedTier)} a été envoyée. Vous serez prévenu par email/WhatsApp dès la réponse.`)
         }
+        try { sessionStorage.removeItem(CREATE_DRAFT_KEY) } catch { /* stockage indisponible */ }
         setCurrentView('login')
       } else {
         toast.error(json.error || 'Erreur lors de la création')
@@ -1218,6 +1290,7 @@ function CreateSchoolView() {
                       subscriptionTier: 'FREEMIUM',
                     })
                     toast.success('Compte vérifié et connecté !')
+                    try { sessionStorage.removeItem(CREATE_DRAFT_KEY) } catch { /* stockage indisponible */ }
                     setStep(4)
                   } else {
                     toast.success('Compte vérifié ! Connectez-vous.')
@@ -1329,6 +1402,7 @@ function CreateSchoolView() {
                 <p className="text-white/50 text-sm mb-6">Renseignez les informations de votre établissement</p>
 
                 {/* Auto-geolocation map */}
+                {infoPage === 1 && (
                 <div className="mb-6">
                   <div className="flex items-center gap-2 mb-2">
                     <MapPin size={14} className="text-[#f5a623]" />
@@ -1356,8 +1430,11 @@ function CreateSchoolView() {
                     />
                   </div>
                 </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {infoPage === 1 ? (
+                  <>
                   <div className="sm:col-span-2 flex items-center gap-3 pt-1">
                     <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f5a623]/85">2 · Identité de l’école</span>
                     <span className="flex-1 h-px bg-white/10" aria-hidden="true" />
@@ -1370,6 +1447,9 @@ function CreateSchoolView() {
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Sigle</label>
                     <input value={form.shortName} onChange={e => updateForm('shortName', e.target.value)} placeholder="Ex: CSL" aria-invalid={showErrors && !form.shortName} className={fieldClass(form.shortName)} />
                   </div>
+                  </>
+                  ) : (
+                  <>
                   <div className="sm:col-span-2 flex items-center gap-3 pt-1">
                     <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f5a623]/85">3 · Contact</span>
                     <span className="flex-1 h-px bg-white/10" aria-hidden="true" />
@@ -1549,6 +1629,8 @@ function CreateSchoolView() {
                     <label className="text-xs font-medium text-white/60 mb-1.5 block">Description</label>
                     <textarea value={form.description} onChange={e => updateForm('description', e.target.value)} rows={3} placeholder="Décrivez votre école..." className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:border-[#f5a623]/50 transition resize-none" />
                   </div>
+                  </>
+                  )}
                 </div>
               </>
             )}
@@ -1610,8 +1692,15 @@ function CreateSchoolView() {
 
             {/* Actions */}
             <div className="flex items-center justify-between mt-8">
-              {step > 1 && (
-                <button onClick={() => setStep((step - 1) as 1 | 2)} className="text-white/50 hover:text-white text-sm font-medium transition flex items-center gap-2">
+              {(step > 1 || (step === 1 && infoPage === 2)) && (
+                <button
+                  onClick={() => {
+                    if (step === 1) setInfoPage(1)
+                    else setStep((step - 1) as 1 | 2)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  className="text-white/50 hover:text-white text-sm font-medium transition flex items-center gap-2"
+                >
                   <ArrowLeft size={16} /> Retour
                 </button>
               )}
@@ -1621,7 +1710,7 @@ function CreateSchoolView() {
                 disabled={loading}
                 className="bg-[#f5a623] hover:bg-[#ffb643] text-[#0a0f0d] px-8 py-3 rounded-xl font-bold text-sm transition-all shadow-[0_10px_20px_rgba(245,166,35,0.2)] disabled:opacity-50 flex items-center gap-2"
               >
-                {loading ? <><div className="h-4 w-4 border-2 border-[#0a0f0d] border-t-transparent rounded-full animate-spin" /> Création...</> : step === 1 ? 'Suivant' : 'Créer l\'école'}
+                {loading ? <><div className="h-4 w-4 border-2 border-[#0a0f0d] border-t-transparent rounded-full animate-spin" /> Création...</> : step === 1 ? (infoPage === 1 ? 'Continuer' : 'Suivant') : 'Créer l\'école'}
               </button>
             </div>
           </div>
@@ -1634,12 +1723,12 @@ function CreateSchoolView() {
         role="progressbar"
         aria-label="Progression de la création de l'école"
         aria-valuemin={1}
-        aria-valuemax={3}
-        aria-valuenow={step}
+        aria-valuemax={5}
+        aria-valuenow={step === 1 ? infoPage : step === 2 ? 3 : step === 3 ? 4 : 5}
       >
         <div
           className="h-full bg-[#f5a623] transition-[width] duration-300 ease-out"
-          style={{ width: `${(step / 3) * 100}%` }}
+          style={{ width: `${((step === 1 ? infoPage : step === 2 ? 3 : step === 3 ? 4 : 5) / 5) * 100}%` }}
         />
       </div>
     </div>

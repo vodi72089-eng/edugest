@@ -1,6 +1,8 @@
 'use client'
 
-import type { ElementType, ReactNode } from 'react'
+import { useId, type ElementType, type ReactNode } from 'react'
+import { AnimatedIcon } from '@/components/animated/animated-icon'
+import type { AnimatedIconName } from '@/lib/animated-icons'
 
 /* ──────────────────────────────────────────────────────────────────────────
  * Pages du livre Kelasi 360 — contenu et mise en page « papier ».
@@ -40,6 +42,119 @@ export function WT({
   )
 }
 
+/* ── Éléments visuels de bibliothèque ───────────────────────────────────── */
+
+/** Tampon circulaire « Ex Libris » posé en filigrane sur chaque page. */
+function ExLibrisStamp() {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg className="bl-pg-stamp" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <path id={`${id}-ring`} d="M60 60m-41 0a41 41 0 1 1 82 0a41 41 0 1 1-82 0" />
+      </defs>
+      <g fill="none" stroke="currentColor">
+        <circle cx="60" cy="60" r="56" strokeWidth="1.5" />
+        <circle cx="60" cy="60" r="53" strokeWidth="0.7" />
+        <circle cx="60" cy="60" r="33" strokeWidth="1" />
+      </g>
+      <text
+        fill="currentColor"
+        fontSize="8.6"
+        fontFamily="var(--font-jetbrains), monospace"
+        letterSpacing="1.5"
+        fontWeight="600"
+      >
+        <textPath href={`#${id}-ring`} startOffset="0%">
+          EX LIBRIS · KELASI 360 ·
+        </textPath>
+      </text>
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M60 50c-6-4-14-5-20-3v27c6-2 14-1 20 3 6-4 14-5 20-3V47c-6-2-14-1-20 3Z" />
+        <path d="M60 50v27" />
+        <path
+          d="M45 54c5-1 9 0 12 2M45 60c5-1 9 0 12 2M45 66c5-1 9 0 12 2M63 56c3-2 7-3 12-2M63 62c3-2 7-3 12-2M63 68c3-2 7-3 12-2"
+          strokeWidth="0.9"
+          opacity="0.8"
+        />
+      </g>
+      <g fill="currentColor">
+        <circle cx="60" cy="14.5" r="1.5" />
+        <circle cx="60" cy="105.5" r="1.5" />
+        <circle cx="14.5" cy="60" r="1.5" />
+        <circle cx="105.5" cy="60" r="1.5" />
+      </g>
+    </svg>
+  )
+}
+
+const SHELF_BOOKS: Array<[number, number, number, number]> = [
+  // [x, largeur, haut, couleur]
+  [2, 8, 6, 1],
+  [11, 6, 10, 2],
+  [18, 9, 3, 3],
+  [28, 7, 8, 4],
+  [36, 8, 5, 5],
+  [45, 6, 11, 6],
+  [52, 9, 4, 7],
+  [62, 7, 9, 8],
+  [70, 8, 6, 1],
+  [79, 6, 10, 4],
+  [86, 9, 2, 5],
+  [96, 7, 7, 2],
+  [104, 8, 5, 3],
+  [113, 6, 10, 6],
+  [120, 9, 4, 4],
+  [130, 7, 8, 8],
+  [138, 8, 6, 1],
+  [147, 6, 9, 3],
+  [154, 5, 7, 2],
+]
+
+/** Petite rangée de livres colorés posée sur une étagère (pied de page). */
+function ShelfStrip() {
+  return (
+    <svg className="bl-pg-shelf" viewBox="0 0 161 28" aria-hidden="true">
+      {SHELF_BOOKS.map(([x, w, top, c], i) => (
+        <rect
+          key={i}
+          x={x}
+          y={top}
+          width={w}
+          height={25 - top}
+          rx="1"
+          className={`bl-shelf-b${c}`}
+        />
+      ))}
+      {SHELF_BOOKS.map(([x, w, top], i) => (
+        <rect
+          key={`band-${i}`}
+          x={x + 0.9}
+          y={top + 3}
+          width={Math.max(1, w - 1.8)}
+          height="0.9"
+          className="bl-shelf-band"
+        />
+      ))}
+      <rect x="0" y="25" width="161" height="1.6" rx="0.8" className="bl-shelf-plank" />
+    </svg>
+  )
+}
+
+/** Médaillon de l'icône animée de la bibliothèque (une par page). */
+function PageMedallion({ name }: { name: AnimatedIconName }) {
+  return (
+    <span className="bl-medallion" aria-hidden="true">
+      <AnimatedIcon name={name} size={72} alt="" className="bl-medallion__icon" />
+    </span>
+  )
+}
+
 /* ── Mobilier de page ───────────────────────────────────────────────────── */
 
 export type PageSide = 'left' | 'right'
@@ -48,17 +163,32 @@ export function Page({
   side,
   running,
   folio,
+  icon,
+  tab,
   children,
   className = '',
 }: {
   side: PageSide
   running: string
   folio: string
+  /** Icône animée de la bibliothèque affichée dans le médaillon de la page. */
+  icon?: AnimatedIconName
+  /** Onglet de chapitre sur la tranche du livre (ex. « I », « II »). */
+  tab?: string
   children: ReactNode
   className?: string
 }) {
   return (
     <div className={`bl-page bl-page--${side} ${className}`}>
+      <div className="bl-pg-stamp-wrap">
+        <ExLibrisStamp />
+      </div>
+      {tab && (
+        <span className="bl-pg-tab" aria-hidden="true">
+          {tab}
+        </span>
+      )}
+      {icon && <PageMedallion name={icon} />}
       <div className="bl-page__run">
         <span>{running}</span>
       </div>
@@ -68,6 +198,7 @@ export function Page({
           <img src="/edugest-logo-mark.png" alt="" aria-hidden="true" />
           Kelasi 360
         </span>
+        <ShelfStrip />
         <span className="bl-page__folio">{folio}</span>
       </div>
       <div className="bl-page__gutter" aria-hidden="true" />
@@ -137,7 +268,7 @@ const TOC = [
 
 export function PageSommaire() {
   return (
-    <Page side="left" running="Édition 2026" folio="i">
+    <Page side="left" running="Édition 2026" folio="i" icon="bibliotheque" tab="S">
       <p className="bl-eyebrow">Kelasi 360</p>
       <WT as="h2" className="bl-title" text="Sommaire" />
       <WT
@@ -168,7 +299,7 @@ export function PageSommaire() {
 
 export function PageCh1() {
   return (
-    <Page side="right" running="Chapitre I" folio="1">
+    <Page side="right" running="Chapitre I" folio="1" icon="eleves" tab="I">
       <ChapterOpener
         eyebrow="Chapitre I"
         title="Les élèves,"
@@ -213,7 +344,7 @@ const LEDGER_CH1 = [
 
 export function PageCh1b() {
   return (
-    <Page side="left" running="Chapitre I · suite" folio="2">
+    <Page side="left" running="Chapitre I · suite" folio="2" icon="documents" tab="I">
       <p className="bl-eyebrow">Chapitre I · suite</p>
       <WT as="h3" className="bl-subtitle" text="Ce que contient une page d'école" />
       <ul className="bl-ledger" aria-label="Écritures tenues par le registre">
@@ -243,7 +374,7 @@ export function PageCh1b() {
 
 export function PageCh2() {
   return (
-    <Page side="right" running="Chapitre II" folio="3">
+    <Page side="right" running="Chapitre II" folio="3" icon="paiements" tab="II">
       <ChapterOpener
         eyebrow="Chapitre II"
         title="L'argent arrive"
@@ -287,7 +418,7 @@ const CIRCUIT = [
 
 export function PageCh2b() {
   return (
-    <Page side="left" running="Chapitre II · suite" folio="4">
+    <Page side="left" running="Chapitre II · suite" folio="4" icon="caisse" tab="II">
       <p className="bl-eyebrow">Chapitre II · suite</p>
       <WT as="h3" className="bl-subtitle" text="Le circuit d'un paiement" />
       <ol className="bl-steps">
@@ -317,7 +448,7 @@ export function PageCh2b() {
 
 export function PageCh3() {
   return (
-    <Page side="right" running="Chapitre III" folio="5">
+    <Page side="right" running="Chapitre III" folio="5" icon="messagerie" tab="III">
       <ChapterOpener
         eyebrow="Chapitre III"
         title="Un numéro"
@@ -354,7 +485,7 @@ export function PageCh3() {
 
 export function PageCh3b() {
   return (
-    <Page side="left" running="Chapitre III · suite" folio="6">
+    <Page side="left" running="Chapitre III · suite" folio="6" icon="notifications" tab="III">
       <p className="bl-eyebrow">Chapitre III · suite</p>
       <WT as="h3" className="bl-subtitle" text="Qui envoie quoi" />
       <div className="bl-cards">
@@ -395,7 +526,7 @@ export function PageCh3b() {
 
 export function PageCh4() {
   return (
-    <Page side="right" running="Chapitre IV" folio="7">
+    <Page side="right" running="Chapitre IV" folio="7" icon="securite" tab="IV">
       <ChapterOpener
         eyebrow="Chapitre IV"
         title="Tout tient dans"
@@ -439,7 +570,7 @@ const DASH = [
 
 export function PageCh4b() {
   return (
-    <Page side="left" running="Chapitre IV · suite" folio="8">
+    <Page side="left" running="Chapitre IV · suite" folio="8" icon="tableau-de-bord" tab="IV">
       <p className="bl-eyebrow">Chapitre IV · suite</p>
       <WT as="h3" className="bl-subtitle" text="Ce que la direction regarde en premier" />
       <ul className="bl-ledger" aria-label="Indicateurs du tableau de bord">
@@ -477,7 +608,7 @@ export function PageEpilogue({
   onPricing: () => void
 }) {
   return (
-    <Page side="right" running="Épilogue" folio="9" className="bl-page--epilogue">
+    <Page side="right" running="Épilogue" folio="9" icon="ecoles" tab="✦" className="bl-page--epilogue">
       <p className="bl-eyebrow">Épilogue</p>
       <WT
         as="h2"

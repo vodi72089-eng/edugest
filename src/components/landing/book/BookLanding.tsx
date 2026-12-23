@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import gsap from 'gsap'
 import {
   Search,
@@ -18,7 +18,8 @@ import {
   Play,
   ChevronDown,
   RotateCcw,
-  Palette,
+  Lightbulb,
+  LightbulbOff,
   Volume2,
   Square,
 } from 'lucide-react'
@@ -42,6 +43,7 @@ import { AnimatedCounter } from '@/components/animated'
 import BookStage from './BookStage'
 import HeroReader from './HeroReader'
 import SendButton from './SendButton'
+import StarfieldPattern from './StarfieldPattern'
 import {
   AmbientScore,
   NARRATION,
@@ -347,12 +349,26 @@ export default function BookLanding({
   const [activeSystemId, setActiveSystemId] = useState<string | null>(
     EDUCATIONAL_SYSTEMS_LIST[0]?.id ?? null,
   )
+  const sysPanelRef = useRef<HTMLDivElement>(null)
+  // Mobile : le panneau s'ouvre juste sous la carte touchée (comme une
+  // dropdown) → on l'amène à l'écran dès qu'il apparaît.
+  useEffect(() => {
+    if (!activeSystemId || typeof window === 'undefined') return
+    if (!window.matchMedia('(max-width: 900px)').matches) return
+    const timer = window.setTimeout(() => {
+      sysPanelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [activeSystemId])
   const [platformStats, setPlatformStats] = useState({
     schools: 0,
     students: 0,
     families: 0,
   })
   const [loadError, setLoadError] = useState(false)
+  // Tant que les vrais chiffres ne sont pas arrivés, on n'affiche pas « 0 »
+  // (faux et inquiétant) mais une attente discrète.
+  const [statsReady, setStatsReady] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -399,6 +415,7 @@ export default function BookLanding({
             students: statsJson.data.students ?? 0,
             families: statsJson.data.families ?? 0,
           })
+          setStatsReady(true)
         }
       } catch (e) {
         console.error(e)
@@ -902,22 +919,25 @@ export default function BookLanding({
         </button>
         <button
           type="button"
-          className="bl-theme-toggle"
+          className={`bl-theme-toggle${theme === 'ivoire' ? ' is-on' : ''}`}
           onClick={toggleTheme}
-          aria-pressed={theme === 'ancien'}
+          aria-pressed={theme === 'ivoire'}
           aria-label={
             theme === 'ivoire'
-              ? 'Passer au thème noir'
-              : 'Passer au thème blanc'
+              ? 'Éteindre la lumière (thème sombre)'
+              : 'Allumer la lumière (thème clair)'
           }
           title={
             theme === 'ivoire'
-              ? 'Passer au thème noir'
-              : 'Passer au thème blanc'
+              ? 'Éteindre la lumière'
+              : 'Allumer la lumière'
           }
         >
-          <Palette size={15} aria-hidden="true" />
-          <span>{theme === 'ivoire' ? 'Thème noir' : 'Thème blanc'}</span>
+          {theme === 'ivoire' ? (
+            <Lightbulb size={17} aria-hidden="true" />
+          ) : (
+            <LightbulbOff size={17} aria-hidden="true" />
+          )}
         </button>
       </div>
 
@@ -961,14 +981,18 @@ export default function BookLanding({
             </button>
           </nav>
 
-          <button type="button" className="bl-nav__cta" onClick={goLogin}>
-            Se connecter
-          </button>
+          <SendButton
+            label="Se connecter"
+            sentLabel="Bienvenue"
+            compact
+            onClick={goLogin}
+          />
         </div>
       </header>
 
       {/* ===== HERO ===== */}
       <section className="bl-hero" ref={heroRef} aria-labelledby="bl-hero-title">
+        {theme === 'ancien' && <StarfieldPattern className="bl-hero__stars" />}
         <div className="bl-hero__grain" aria-hidden="true" />
 
         <div className="container-premium bl-hero__grid">
@@ -1000,19 +1024,19 @@ export default function BookLanding({
               <div>
                 <dt>Établissements</dt>
                 <dd>
-                  <AnimatedCounter target={platformStats.schools} />
+                  {statsReady ? <AnimatedCounter target={platformStats.schools} /> : '…'}
                 </dd>
               </div>
               <div>
                 <dt>Familles</dt>
                 <dd>
-                  <AnimatedCounter target={platformStats.families} />
+                  {statsReady ? <AnimatedCounter target={platformStats.families} /> : '…'}
                 </dd>
               </div>
               <div>
                 <dt>Élèves</dt>
                 <dd>
-                  <AnimatedCounter target={platformStats.students} />
+                  {statsReady ? <AnimatedCounter target={platformStats.students} /> : '…'}
                 </dd>
               </div>
             </dl>
@@ -1241,7 +1265,7 @@ export default function BookLanding({
             role="group"
             aria-label="Systèmes éducatifs intégrés"
           >
-            {EDUCATIONAL_SYSTEMS_LIST.map((sys) => {
+            {EDUCATIONAL_SYSTEMS_LIST.map((sys, i) => {
               const isActive = activeSystemId === sys.id
               return (
                 <button
@@ -1252,6 +1276,7 @@ export default function BookLanding({
                   }
                   aria-expanded={isActive}
                   aria-controls="bl-sys-panel"
+                  style={{ order: i * 2 }}
                   className={`bl-syscard${isActive ? ' is-active' : ''}`}
                 >
                   <span className="bl-syscard__head">
@@ -1284,13 +1309,28 @@ export default function BookLanding({
                 </button>
               )
             })}
-          </div>
 
-          {activeSystemId && (
-            <div id="bl-sys-panel" className="bl-sys__panel">
-              <SystemParcoursExplorer systemId={activeSystemId} />
-            </div>
-          )}
+            {activeSystemId && (
+              <div
+                id="bl-sys-panel"
+                ref={sysPanelRef}
+                className="bl-sys__panel"
+                style={{
+                  '--sys-order':
+                    Math.max(
+                      0,
+                      EDUCATIONAL_SYSTEMS_LIST.findIndex(
+                        (s) => s.id === activeSystemId,
+                      ),
+                    ) *
+                      2 +
+                    1,
+                } as CSSProperties}
+              >
+                <SystemParcoursExplorer systemId={activeSystemId} />
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
